@@ -39,6 +39,7 @@ test('bundled extension activates with six keys, attempts connection, renders li
     env: { uriScheme: 'vscode-insiders' },
   };
   const context = {
+    asAbsolutePath: (relative) => path.resolve(relative),
     subscriptions: [],
     globalStorageUri: { fsPath: path.join(directory, 'Code', 'User', 'globalStorage', 'okko.agent-keys') },
     secrets: {
