@@ -1,4 +1,5 @@
 {
+  "npm.packageManager": "pnpm",
   "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
   "chat.tools.terminal.autoApprove": {

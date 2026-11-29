@@ -79,7 +79,7 @@ No daemon-state migration is performed.
 
 ## Verification
 
-Run `npm run verify:vscode-update` after updates. It checks installed structural
+Run `pnpm run verify:vscode-update` after updates. It checks installed structural
 contracts and runs the full test suite, including AHP fixture replay,
 reconnect, exact resource URLs, acknowledgement, reset, and extension-owner handover.
 See [the update workflow](vscode-update.md).

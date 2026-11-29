@@ -24,7 +24,7 @@ const DEFAULT_VSCODE_PACKAGE =
 const CAPTURE_TIMESTAMP = Symbol('captureTimestamp');
 
 function usage() {
-  return `Usage: npm run dev:capture:vscode-fixture -- --session <uuid> --agent-host-protocol <jsonl> --output <file> [options]
+  return `Usage: pnpm run dev:capture:vscode-fixture --session <uuid> --agent-host-protocol <jsonl> --output <file> [options]
 
 Options:
   --label <text>                Capture stage, such as waiting or resolved

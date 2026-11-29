@@ -15,6 +15,7 @@
     "url": "https://github.com/okko/micro2-agent-keys/issues"
   },
   "type": "module",
+  "packageManager": "pnpm@10.34.9",
   "main": "./dist/extension.cjs",
   "extensionKind": [
     "ui"
@@ -149,14 +150,14 @@
   "scripts": {
     "build": "tsc && node scripts/build-extension.mjs",
     "check": "tsc --noEmit",
-    "vscode:prepublish": "npm run build",
+    "vscode:prepublish": "pnpm run build",
     "package": "vsce package --no-dependencies --readme-path docs/extension-details.md",
     "dev:capture:vscode-fixture": "node scripts/dev/capture-vscode-fixture.mjs",
-    "dev:capture:vscode-ahp-lifecycle": "npm run build --silent && node scripts/dev/capture-agent-host-question.mjs",
+    "dev:capture:vscode-ahp-lifecycle": "pnpm --silent run build && node scripts/dev/capture-agent-host-question.mjs",
     "dev:mcp-auth-evidence-server": "node scripts/dev/mcp-auth-evidence-server.mjs",
     "dev:mcp-evidence-server": "node scripts/dev/mcp-evidence-server.mjs",
     "verify:vscode-update": "node scripts/dev/verify-vscode-update.mjs",
-    "test": "npm run build --silent && node --test test/*.test.mjs"
+    "test": "pnpm --silent run build && node --test test/*.test.mjs"
   },
   "dependencies": {
     "@microsoft/agent-host-protocol": "^1.0.0",
@@ -169,14 +170,10 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
-    "@types/vscode": "^1.147.0",
+    "@types/vscode": "^1.146.0",
     "@types/ws": "^8.18.1",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.25.0",
     "typescript": "^7.0.2"
-  },
-  "allowScripts": {
-    "@vscode/vsce-sign@2.1.1": true,
-    "esbuild@0.25.12": true
   }
 }

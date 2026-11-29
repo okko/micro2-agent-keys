@@ -8,7 +8,7 @@ invoke the commit helper.
 
 ## Agent Keys Runtime
 
-Agent Keys runs in the local VS Code extension host. Build/package with `npm run package`,
+Agent Keys runs in the local VS Code extension host. Build/package with `pnpm run package`,
 then install the VSIX or use the Extension Development Host (F5).
 Use Agent Keys: Restart Connection to reconnect, or Agent Keys: Reset Keys to clear bindings.
 PNever use process.exit, process-wide signal handlers, or detached daemons in runtime code.
@@ -17,7 +17,7 @@ Do not start the legacy LaunchAgent alongside the extension.
 
 ## Tests
 
-`npm test` is not supported inside the sandbox because it cannot handle the test
+`pnpm test` is not supported inside the sandbox because it cannot handle the test
 suite's `127.0.0.1` listeners and connections. Run it with unsandboxed execution.
 
 ## Shell Commands

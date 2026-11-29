@@ -12,7 +12,7 @@ existing marker.
 From the repository root, run:
 
 ```sh
-npm run verify:vscode-update
+pnpm run verify:vscode-update
 ```
 
 That command performs the complete routine check. It does not access the keyboard,
@@ -44,7 +44,7 @@ channel label.
 To check a nonstandard installation explicitly:
 
 ```sh
-npm run verify:vscode-update -- --app "/path/to/Visual Studio Code.app"
+pnpm run verify:vscode-update --app "/path/to/Visual Studio Code.app"
 ```
 
 Automation may set `VSCODE_APP` instead. An explicit `--app` argument takes precedence.
@@ -73,7 +73,7 @@ update, or observed UI behavior indicates such a change.
 
 ### 3. AgentKeys build and tests
 
-The command runs the full `npm test` suite. This compiles TypeScript and checks AHP
+The command runs the full `pnpm test` suite. This compiles TypeScript and checks AHP
 projections, blocker identity, fail-closed behavior, restart handling, exact opening,
 captured-protocol parity, fixture structure, and the local MCP evidence providers.
 
@@ -148,7 +148,7 @@ Semantic changes require projection code and tests before compatibility can be c
 ### Tests fail
 
 Use the first failing test as the compatibility boundary. Fix only the affected runtime
-or fixture contract, run that focused test, then rerun `npm run verify:vscode-update`.
+or fixture contract, run that focused test, then rerun `pnpm run verify:vscode-update`.
 Do not update fixture version fields to satisfy a version assertion; real evidence must
 retain its source build.
 
