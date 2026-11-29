@@ -78,7 +78,7 @@ export class Device {
     this.#client.on('disconnected', () => {
       this.#selected = undefined;
       this.#info = undefined;
-      if (!this.#closed) options.onFailure(new Error('Input disconnected; keep Input.app running'));
+      if (!this.#closed) options.onFailure(new Error('Input disconnected; keep Input app running'));
     });
     this.#client.on('transportError', (error) => options.log('Input transport error:', error.message));
     this.#client.on('protocolError', (error) => options.log('Input protocol error:', error.message));

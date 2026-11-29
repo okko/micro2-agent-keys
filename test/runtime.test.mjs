@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { AgentKeysRuntime } from '../dist/runtime.js';
-import { readConfig } from '../dist/config.js';
+import { readConfig, writeConfig } from '../dist/config.js';
 import { STATES } from '../dist/states.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
@@ -59,16 +59,20 @@ function fixture(t, overrides = {}) {
 test('configure, live states, key opening and reset replace the CLI and persist across ownership changes', async (t) => {
   const f = fixture(t);
   await f.runtime.start();
-  assert.equal(f.runtime.snapshot().keyCount, null);
-  assert.equal(f.devices.length, 0, 'unconfigured extension must not request Input authorization');
+  assert.equal(f.runtime.snapshot().keyCount, 6);
+  assert.deepEqual(f.runtime.snapshot().slots.map((slot) => slot.slot), [0, 1, 2, 3, 4, 5]);
+  await waitFor(() => f.runtime.snapshot().connected);
+  await f.sources[0].emit(active('default'));
+  assert.equal(f.devices[0].writes.at(-1).length, 6);
+  assert.equal(f.runtime.snapshot().slots[0].state, 'running');
   await f.runtime.execute({ type: 'configure', keyCount: 2 });
   await waitFor(() => f.runtime.snapshot().connected);
   assert.deepEqual(readConfig(path.join(f.directory, 'config.json')), { keyCount: 2 });
   await f.sources[0].emit(active());
   assert.equal(f.runtime.snapshot().slots[0].state, 'running');
-  assert.equal(f.devices[0].writes.at(-1)[0].color, STATES.running.color);
+  assert.equal(f.devices.at(-1).writes.at(-1)[0].color, STATES.running.color);
   await f.sources[0].emit({ turns: [{ id: 'turn', state: 'complete', responseParts: [] }] });
-  f.devices[0].options.onKey(0);
+  f.devices.at(-1).options.onKey(0);
   await waitFor(() => f.runtime.snapshot().slots[0].state === 'idle');
   assert.equal(new URL(f.opened[0]).protocol, 'vscode-insiders:');
   await f.sources[0].emit(active('next'));
@@ -80,6 +84,7 @@ test('configure, live states, key opening and reset replace the CLI and persist 
   const restored = new AgentKeysRuntime(f.options);
   t.after(() => restored.stop());
   await restored.start();
+  assert.equal(restored.snapshot().keyCount, 2);
   await f.sources.at(-1).emit(active('next'));
   assert.equal(restored.snapshot().slots[0].sessionId, undefined);
   await f.sources.at(-1).emit(active('third'));
@@ -90,7 +95,6 @@ test('configure, live states, key opening and reset replace the CLI and persist 
 test('changing key count clears disabled lights and rejects disabled key commands', async (t) => {
   const f = fixture(t);
   await f.runtime.start();
-  await f.runtime.execute({ type: 'configure', keyCount: 6 });
   await waitFor(() => f.runtime.snapshot().connected);
   const original = f.devices[0];
   await f.runtime.execute({ type: 'configure', keyCount: 1 });
@@ -106,8 +110,8 @@ test('changing key count clears disabled lights and rejects disabled key command
 
 test('Input failures reconnect and repaint; restart preserves bindings and forget clears authorization', async (t) => {
   const f = fixture(t);
+  writeConfig({ keyCount: 1 }, path.join(f.directory, 'config.json'));
   await f.runtime.start();
-  await f.runtime.execute({ type: 'configure', keyCount: 1 });
   await waitFor(() => f.runtime.snapshot().connected);
   await f.sources[0].emit(active());
   f.devices[0].options.onFailure(new Error('Input disconnected'));
@@ -133,7 +137,6 @@ test('shutdown cancels an Input connection in progress without terminating the e
     }),
   });
   await f.runtime.start();
-  await f.runtime.execute({ type: 'configure', keyCount: 1 });
   await f.runtime.stop();
   assert.equal(aborted, true);
   assert.equal(f.runtime.snapshot().connecting, false);
@@ -145,7 +148,7 @@ test('add layer writes the configured keys once, keeps keys working, and blocks 
   let finish;
   const f = fixture(t);
   await f.runtime.start();
-  await assert.rejects(f.runtime.execute({ type: 'addLayer', keyCount: 3, ...target }), /Configure Keys first/);
+  await assert.rejects(f.runtime.execute({ type: 'addLayer', keyCount: 3, ...target }), /key count changed\. No layer was sent/);
   await f.runtime.execute({ type: 'configure', keyCount: 3 });
   await waitFor(() => f.runtime.snapshot().connected);
   const device = f.devices.at(-1);
