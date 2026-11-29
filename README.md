@@ -176,13 +176,13 @@ a layer/device change, reconnect, or reset. See the
 
 ### Build and develop
 
-Use Node.js 22.4 or newer:
+Use Node.js 22.4 or newer with Corepack enabled (`corepack enable`). Corepack uses the pnpm version pinned in `package.json`:
 
 ```sh
-npm ci
-npm run check
-npm test
-npm run package
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm test
+pnpm run package
 ```
 
 Install the generated `.vsix`, or press **F5** to launch the Extension Development

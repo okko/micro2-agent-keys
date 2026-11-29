@@ -69,11 +69,11 @@ const PRIVACY_PATTERNS = [
 ];
 
 function usage() {
-  return `Usage: npm run verify:vscode-update -- [options]
+  return `Usage: pnpm run verify:vscode-update [options]
 
 Options:
   --app <path>    VS Code .app bundle (defaults to Stable, then Insiders)
-  --skip-tests    Skip npm test; intended only for verifier development
+  --skip-tests    Skip pnpm test; intended only for verifier development
   --help          Show this help
 `;
 }
@@ -192,17 +192,17 @@ export function auditFixtures(manifestPath = MANIFEST_PATH) {
 }
 
 function runTests() {
-  const result = spawnSync('npm', ['test'], {
+  const result = spawnSync('pnpm', ['test'], {
     cwd: ROOT,
     encoding: 'utf8',
     env: { ...process.env, NO_COLOR: '1' },
     maxBuffer: 10 * 1024 * 1024,
   });
-  if (result.error) throw new Error(`could not run npm test: ${result.error.message}`);
+  if (result.error) throw new Error(`could not run pnpm test: ${result.error.message}`);
   if (result.status !== 0) {
     process.stdout.write(result.stdout ?? '');
     process.stderr.write(result.stderr ?? '');
-    throw new Error(`npm test failed with exit code ${result.status}`);
+    throw new Error(`pnpm test failed with exit code ${result.status}`);
   }
   const testCount = /(?:^|\n).*?tests\s+(\d+)(?:\n|$)/.exec(result.stdout)?.[1];
   return testCount ? `${testCount} tests passed` : 'full suite passed';

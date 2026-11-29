@@ -17,7 +17,7 @@ count as production evidence.
 Record a live AHP lifecycle:
 
 ```sh
-npm run dev:capture:vscode-ahp-lifecycle -- \
+pnpm run dev:capture:vscode-ahp-lifecycle \
   --output "$TMPDIR/agentkeys-lifecycle.jsonl" \
   --scenario <name>
 ```
@@ -31,7 +31,7 @@ authoritative when cancellation leaves an unresolved-looking response part.
 Sanitize the recorded protocol stream:
 
 ```sh
-npm run dev:capture:vscode-fixture -- \
+pnpm run dev:capture:vscode-fixture \
   --session <uuid> \
   --agent-host-protocol "$TMPDIR/agentkeys-lifecycle.jsonl" \
   --output <fixture.json>

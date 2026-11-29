@@ -1,12 +1,13 @@
 # Extension development
 
-Use Node.js 22.4 or newer. InputKit requires a standard global WebSocket.
+Use Node.js 22.4 or newer with Corepack enabled (`corepack enable`). Corepack uses
+the pnpm version pinned in `package.json`. InputKit requires a standard global WebSocket.
 
 ```sh
-npm ci
-npm run check
-npm test
-npm run package
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm test
+pnpm run package
 ```
 
 The package uses `docs/extension-details.md` as its README. Keep the root
