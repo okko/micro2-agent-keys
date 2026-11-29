@@ -22,7 +22,7 @@ required.
 
 ## Quick start
 
-1. **Install the VS Code Extension.** It is easiest to install this Extension from the VS Code's Extensions menu. Simply search for **"okko.agent-keys"** and install.
+1. **[Install the VS Code extension.](https://marketplace.visualstudio.com/items?itemName=okko.agent-keys&ssr=false)** Use the Marketplace link or search for **"okko.agent-keys"** in VS Code's Extensions view.
 2. **Configure the keys in Input.app**
     1. Open Input's **Keymap** section.
     2. Select **+ New Smart Action**, choose the **API** tab, and set Identifier to `vscode00`.
