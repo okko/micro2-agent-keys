@@ -30,7 +30,7 @@ required.
     3. Save and assign the action to a key on your chosen layer.
     4. Repeat for your configured count: six keys use `vscode00` through `vscode05`.
 
-    **Or let Input add a layer:** run **>Agent Keys: Add Layer** instead of mapping the keys by hand. Input adds a new layer to the keyboard's current profile; your existing layers are not changed. See [Add a layer](#add-a-layer).
+    **Or let Input add a layer:** run **>Agent Keys: Add Layer** instead of mapping the keys by hand. Input adds a new layer to the keyboard's current profile; your existing layers are not changed. See [Add a layer in Input](#add-a-layer-in-input).
 
 ## Key States
 
