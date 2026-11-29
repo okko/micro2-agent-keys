@@ -89,15 +89,17 @@ The sidebar shows Input connectivity, available AHP sessions, and each configure
 key's state and project. Hover a key for its full project path, session identity,
 last update, and error details. Click a bound key to open its conversation.
 
+Access the Commands in VS Code's Command Palette (shift+command+P).
+
 | Command | Purpose |
 | --- | --- |
-| **AgentKeys: Show Keys** | Open the live sidebar |
-| **AgentKeys: Configure Keys** | Change the enabled count; disabled keys are returned to idle |
-| **AgentKeys: Add Layer** | After confirmation, ask Input to add a new layer mapping the configured keys |
-| **AgentKeys: Reset Keys** | Clear all bindings, repaint idle, and retry missing mappings |
-| **AgentKeys: Restart Connection** | Reconnect Input and AHP, retaining bindings |
-| **AgentKeys: Show Logs** | Open diagnostics, including Input approval instructions |
-| **AgentKeys: Forget Input Authorization** | Remove the owner's saved credentials and request approval again |
+| **Agent Keys: Show Keys** | Open the live sidebar |
+| **Agent Keys: Configure Keys** | Change the enabled count; disabled keys are returned to idle |
+| **Agent Keys: Add Layer** | After confirmation, ask Input to add a new layer mapping the configured keys |
+| **Agent Keys: Reset Keys** | Clear all bindings, repaint idle, and retry missing mappings |
+| **Agent Keys: Restart Connection** | Reconnect Input and AHP, retaining bindings |
+| **Agent Keys: Show Logs** | Open diagnostics, including Input approval instructions |
+| **Agent Keys: Forget Input Authorization** | Remove the owner's saved credentials and request approval again |
 
 Reset and reconnect buttons are also in the sidebar toolbar.
 **Reset is not the same as restart**: reset remembers current turn identities so
