@@ -9,12 +9,13 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 
-test('bundled extension activates, renders live key rows, and disposes without starting Input before setup', async (t) => {
+test('bundled extension activates with six keys, attempts connection, renders live rows, and disposes', async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentkeys-extension-ui-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const registered = new Map();
   const errors = [];
   const warnings = [];
+  let credentialReads = 0;
   let provider;
   const vscode = {
     EventEmitter: class { event = () => ({ dispose() {} }); fire() {} dispose() {} },
@@ -40,7 +41,12 @@ test('bundled extension activates, renders live key rows, and disposes without s
   const context = {
     subscriptions: [],
     globalStorageUri: { fsPath: path.join(directory, 'Code', 'User', 'globalStorage', 'okko.agent-keys') },
-    secrets: { async get() { assert.fail('unconfigured extension must not read credentials'); } },
+    secrets: {
+      async get() {
+        credentialReads++;
+        throw new Error('Test credential store unavailable');
+      },
+    },
   };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(new URL('../dist/extension.cjs', import.meta.url), 'utf8'), {
@@ -67,18 +73,26 @@ test('bundled extension activates, renders live key rows, and disposes without s
     for (const subscription of context.subscriptions) subscription.dispose();
   });
   module.exports.activate(context);
-  for (let attempt = 0; attempt < 100 && !provider.state.snapshot; attempt++) {
+  for (let attempt = 0; attempt < 100 && !provider.state.snapshot?.inputError; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   assert.equal(provider.state.role, 'owner', JSON.stringify(provider.state));
-  assert.ok(provider.getChildren().some((row) => row.label === 'Configure your keys to begin'));
+  assert.equal(provider.state.snapshot.keyCount, 6);
+  assert.ok(credentialReads > 0, 'activation attempts Input authorization without configuration');
+  assert.match(provider.state.snapshot.inputError, /Test credential store unavailable/);
+  const configure = provider.getChildren().find((row) => row.label === '6 configured keys');
+  assert.equal(configure?.command.command, 'eu.okko.agentkeys.configureKeys');
+  const defaultKeys = provider.getChildren().filter((row) => row.id?.startsWith('eu.okko.agentkeys.slot-'));
+  assert.deepEqual(Array.from(defaultKeys, (row) => row.label), [
+    'vscode00', 'vscode01', 'vscode02', 'vscode03', 'vscode04', 'vscode05',
+  ]);
   assert.ok(registered.has('eu.okko.agentkeys.reset'));
   assert.ok(registered.has('eu.okko.agentkeys.restart'));
   await registered.get('eu.okko.agentkeys.openKey')('invalid');
   assert.match(errors[0], /Select a bound key/);
   assert.ok(registered.has('eu.okko.agentkeys.addLayer'));
   await registered.get('eu.okko.agentkeys.addLayer')();
-  assert.match(errors[1], /Configure Keys first/);
+  assert.match(errors[1], /report its current profile/);
   provider.update({
     role: 'follower', error: null,
     snapshot: {
