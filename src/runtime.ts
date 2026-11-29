@@ -88,8 +88,7 @@ export class AgentKeysRuntime implements RuntimeService {
   async start(): Promise<void> {
     this.stopped = false;
     const config = readConfig(this.configPath);
-    if (config) await this.startIntegration(config.keyCount);
-    else this.log('Choose AgentKeys: Configure Keys to begin (1-20 consecutive API Smart Actions).');
+    await this.startIntegration(config?.keyCount ?? 6);
   }
 
   private async startIntegration(keyCount: number): Promise<void> {

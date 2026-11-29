@@ -1,6 +1,6 @@
 # Input WebSocket integration
 
-AgentKeys uses `@worklouder/input-kit` for the supported Input.app API at
+AgentKeys uses `@worklouder/input-kit` for the supported Input application API at
 `ws://127.0.0.1:19147/input`. See the
 [vendor guide](https://docs.worklouder.cc/websocket/user-guide.md).
 Input owns all communication with the keyboard.

@@ -18,20 +18,19 @@ not imply any affiliation with or endorsement by their owners.
 
 Agent Keys is a desktop VS Code extension. No custom firmware is
 required.
-**Just Keep Input.app running**: it handles keyboard communication and continues providing your normal macros.
+**Just Keep Input running**: it handles keyboard communication and continues providing your normal macros.
 
 ## Quick start
 
 1. **[Install the VS Code extension.](https://marketplace.visualstudio.com/items?itemName=okko.agent-keys&ssr=false)** Use the Marketplace link or search for **"okko.agent-keys"** in VS Code's Extensions view.
-2. **Configure the keys in Input.app**
+2. **Configure the number of keys.** Agent Keys defaults to **6**. To use 1-20 keys, run **>Agent Keys: Configure Keys** from VS Code's Command Palette (shift+command+P).
+3. **Configure the keys in Input**
     1. Open Input's **Keymap** section.
     2. Select **+ New Smart Action**, choose the **API** tab, and set Identifier to `vscode00`.
     3. Save and assign the action to a key on your chosen layer.
     4. Repeat for your configured count: six keys use `vscode00` through `vscode05`.
-3. **Configure the amount of Agent Keys in VS Code**
-    1. Press cmd+shift+p and select **>Agent Keys: Configure keys**. Then enter the amount of Agent Keys you want to use, for example, **6**, and press enter.
 
-**Or let Input add a layer:** after step 3, run **>Agent Keys: Add Layer** instead of mapping the keys by hand. After you confirm, Input adds one new layer to the keyboard's current profile; your existing layers are not changed. See [Add a layer](#add-a-layer).
+    **Or let Input add a layer:** run **>Agent Keys: Add Layer** instead of mapping the keys by hand. Input adds a new layer to the keyboard's current profile; your existing layers are not changed. See [Add a layer](#add-a-layer).
 
 ## Key States
 
@@ -47,16 +46,10 @@ required.
 
 ### Install and configure
 
-Requires desktop VS Code **1.147 or newer**, Work Louder **Input.app v1.2.0 or newer**, and a supported keyboard. The current AHP integration is intended for macOS desktop; browser VS Code and remote-only agent hosts are not supported.
+Requires desktop VS Code **1.147 or newer**, Work Louder **Input v1.2.0 or newer**, and a supported keyboard. The current AHP integration is intended for macOS desktop; browser VS Code and remote-only agent hosts are not supported.
 
-1. Install the AgentKeys Extension from the Marketplace.
-2. Open **AgentKeys** from the Activity Bar (on the left).
-3. Click **Configure your keys to begin** and enter a count from 1 to 20. I recommend 4 or 6 keys.
-4. Approve **AgentKeys** in Input within 30 seconds when requested.
-5. Map that many consecutive API Smart Actions in Input, starting at `vscode00`.
-
-No count is assumed on a fresh install. Until configured, AgentKeys does not connect to Input or allocate keys. Credentials are stored in VS Code **SecretStorage**.
-After revocation, the extension requests approval again; unsuccessful approval attempts are spaced at least one minute apart.
+1. Install [the Agent Keys for Work Louder keyboards Extension](https://marketplace.visualstudio.com/items?itemName=okko.agent-keys&ssr=false) from the Marketplace.
+2. Keep the default **6** agent keys, or run **>Agent Keys: Configure Keys** from VS Code's Command Palette (shift+command+P) to choose 1-20.
 
 #### Map API Smart Actions in Input
 
@@ -68,15 +61,15 @@ After revocation, the extension requests approval again; unsuccessful approval a
 Identifiers are case-sensitive and zero-padded. The number identifies the slot,
 not the physical key position. You can position the keys freely.
 AgentKeys never changes or removes existing layouts, profiles, layers, firmware, or key
-mappings. It can add one new layer on request; see [Add a layer](#add-a-layer).
+mappings. It can add one new layer on request; see [Add a layer in Input](#add-a-layer-in-input).
 
-Input cannot enumerate your API mappings, so you must configure the count yourself.
+Input cannot enumerate your API mappings. Default is 6 agent keys. Set the count with **Agent Keys: Configure Keys**.
 
-#### Add a layer
+#### Add a layer in Input
 
-**AgentKeys: Add Layer** is an optional shortcut for the manual mapping above. It runs
-only when you invoke it and confirm the dialog, which names the device, profile and
-key count. Input then appends one new layer named **Agent Keys** to the keyboard's
+**Agent Keys: Add Layer** is an optional shortcut for the manual mapping above. It runs
+only when you invoke it and confirm the dialog.
+Input then appends one new layer named **Agent Keys** to the keyboard's
 current profile. Existing layers, keys and settings are never changed or removed.
 
 - Keys are placed row by row from the top left: with 3 keys, `vscode00` and `vscode01`

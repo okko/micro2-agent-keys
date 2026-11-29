@@ -1,6 +1,6 @@
 # Device and configuration safety
 
-Input.app is the sole owner of keyboard communication. Keep it running.
+Work Louder's Input application is the sole owner of keyboard communication. Keep it running.
 AgentKeys only uses the supported local WebSocket API to receive API Smart Action
 events and update their lighting.
 
