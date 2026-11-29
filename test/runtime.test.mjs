@@ -151,27 +151,44 @@ test('add layer writes the configured keys once, keeps keys working, and blocks 
   const device = f.devices.at(-1);
   device.target = target;
   device.layers = [];
+  let layerPending;
+  const setLighting = device.setLighting.bind(device);
+  device.setLighting = async (slots) => {
+    await layerPending;
+    await setLighting(slots);
+  };
   device.addLayer = (definition, expected) => {
     device.layers.push({ definition, expected });
-    return new Promise((resolve) => { finish = resolve; });
+    layerPending = new Promise((resolve) => { finish = resolve; });
+    return layerPending;
   };
   assert.deepEqual(f.runtime.snapshot().layerTarget, target);
   await assert.rejects(f.runtime.execute({ type: 'addLayer', keyCount: 2, ...target }), /key count changed\. No layer was sent/);
 
   const adding = f.runtime.execute({ type: 'addLayer', keyCount: 3, ...target });
   await waitFor(() => finish);
+  t.after(() => finish());
   assert.deepEqual(device.layers[0].expected, target);
   assert.deepEqual(device.layers[0].definition.smartActions.map(({ payload }) => payload.id), ['vscode00', 'vscode01', 'vscode02']);
   await assert.rejects(f.runtime.execute({ type: 'addLayer', keyCount: 3, ...target }), /already being added/);
   await assert.rejects(f.runtime.execute({ type: 'configure', keyCount: 4 }), /wait for it to finish/);
-  await f.sources[0].emit(active());
-  await f.sources[0].emit({ turns: [{ id: 'turn', state: 'complete', responseParts: [] }] });
-  await f.runtime.execute({ type: 'open', slot: 0 });
-  assert.equal(f.opened.length, 1, 'keys open sessions while the layer is being added');
+  const writes = device.writes.length;
+  const opening = (async () => {
+    await f.sources[0].emit(active());
+    await f.sources[0].emit({ turns: [{ id: 'turn', state: 'complete', responseParts: [] }] });
+    await f.runtime.execute({ type: 'open', slot: 0 });
+    await f.runtime.execute({ type: 'open', slot: 0 });
+  })();
+  try {
+    await waitFor(() => f.opened.length === 2);
+    assert.equal(device.writes.length, writes, 'lighting is deferred while Input serializes the layer write');
+  } finally {
+    finish();
+  }
   const refreshed = device.refreshed;
-  finish();
-  await adding;
+  await Promise.all([adding, opening]);
   assert.equal(device.layers.length, 1);
+  assert.equal(device.writes.at(-1)[0].color, STATES.idle.color, 'latest state is painted after the layer write');
   assert.equal(device.refreshed, refreshed + 1, 'newly mapped keys are repainted');
 
   device.addLayer = async () => { throw new Error('Input refused the layer: full'); };

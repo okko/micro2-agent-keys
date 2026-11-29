@@ -51,6 +51,8 @@ Input appends the layer and never edits existing ones. InputKit waits up to 120 
 for the reply; commands forwarded from another window wait up to 130 seconds. Errors are
 reported and never retried, since a timed-out write may still have been applied. Sessions
 keep opening from keys during the write; configure, restart and forget-authorization are refused until it finishes.
+Lighting updates are deferred during the write so Input's request queue cannot block
+key commands; the latest states are sent when the write succeeds or fails.
 Afterwards the lighting cache is invalidated so newly mapped identifiers are painted.
 
 ## Lighting
