@@ -201,6 +201,7 @@ export class AgentKeysRuntime implements RuntimeService {
       throw error;
     } finally {
       this.layerWriting = false;
+      await this.push();
     }
     // Newly mapped keys are no longer skipped as unmapped.
     if (this.device === device) device.refreshLighting();
@@ -247,7 +248,9 @@ export class AgentKeysRuntime implements RuntimeService {
 
   private async push(): Promise<void> {
     const device = this.device;
-    if (!device || !this.integration) return;
+    // InputKit serializes requests; a lighting wait would also block key commands.
+    // The layer operation pushes the latest states when it settles.
+    if (!device || !this.integration || this.layerWriting) return;
     try {
       await device.setLighting(this.integration.publicSlots().map((slot) => ({
         id: slot.slot, ...STATES[slot.state],
