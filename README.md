@@ -22,7 +22,7 @@ required.
 
 ## Quick start
 
-1. **[Install the VS Code extension.](https://marketplace.visualstudio.com/items?itemName=okko.agent-keys&ssr=false)** Use the Marketplace link or search for **"okko.agent-keys"** in VS Code's Extensions view.
+1. **[Install the VS Code extension](https://marketplace.visualstudio.com/items?itemName=okko.agent-keys&ssr=false).** Use the Marketplace link or search for **"okko.agent-keys"** in VS Code's Extensions view.
 2. **Configure the number of keys.** Agent Keys defaults to **6**. To use 1-20 keys, run **>Agent Keys: Configure Keys** from VS Code's Command Palette (shift+command+P).
 3. **Configure the keys in Input**
     1. Open Input's **Keymap** section.
