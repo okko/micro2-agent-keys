@@ -4,10 +4,11 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { errorMessage, type RuntimeCommand, type RuntimeService, type RuntimeSnapshot } from './runtime.js';
+import { CLAUDE_SESSION_ID } from './claude-hooks.js';
 
 const HOST = '127.0.0.1';
 export const COORDINATOR_PORT = 19148;
-const PROTOCOL = 1;
+const PROTOCOL = 2;
 // InputKit waits up to 120 seconds for Input to confirm a new layer.
 const ADD_LAYER_TIMEOUT_MS = 130_000;
 
@@ -22,6 +23,7 @@ interface CoordinatorOptions {
   createRuntime: () => RuntimeService;
   onChange: (state: CoordinatorState) => void;
   log: (message: string) => void;
+  openClaudeSession?: (cwd: string, sessionId: string) => Promise<boolean>;
   port?: number;
   retryMs?: number;
 }
@@ -165,7 +167,13 @@ export class Coordinator {
         const message: unknown = JSON.parse(data.toString());
         if (!isRecord(message) || message.protocol !== PROTOCOL) throw new Error('Incompatible AgentKeys extension in another window; reload all windows');
         this.lastMessageAt = Date.now();
-        if ('snapshot' in message) {
+        if (message.type === 'openClaude') {
+          if (!Number.isSafeInteger(message.id) || typeof message.cwd !== 'string' || !path.isAbsolute(message.cwd) ||
+              typeof message.sessionId !== 'string' || !CLAUDE_SESSION_ID.test(message.sessionId)) {
+            throw new Error('Invalid Claude navigation request');
+          }
+          void this.handleClaudeOpen(client, Number(message.id), message.cwd, message.sessionId);
+        } else if ('snapshot' in message) {
           if (message.snapshot !== null && !isSnapshot(message.snapshot)) throw new Error('Invalid AgentKeys status from owner');
           if (message.error !== null && typeof message.error !== 'string') throw new Error('Invalid AgentKeys owner error');
           this.state = { role: 'follower', snapshot: message.snapshot, error: message.error };
@@ -201,6 +209,7 @@ export class Coordinator {
     let id: number | undefined;
     try {
       const request: unknown = JSON.parse(text);
+      if (isRecord(request) && request.protocol === PROTOCOL && request.type === 'claudeOpened') return;
       if (!isRecord(request) || request.protocol !== PROTOCOL || !Number.isSafeInteger(request.id) || !isCommand(request.command)) {
         throw new Error('Invalid AgentKeys command');
       }
@@ -212,6 +221,57 @@ export class Coordinator {
       if (id !== undefined) this.send(peer, { protocol: PROTOCOL, id, error: errorMessage(error) });
       else peer.close(1008, 'Invalid command');
     }
+  }
+
+  private async handleClaudeOpen(peer: WebSocket, id: number, cwd: string, sessionId: string): Promise<void> {
+    try {
+      const opened = await this.options.openClaudeSession?.(cwd, sessionId) ?? false;
+      this.send(peer, { protocol: PROTOCOL, type: 'claudeOpened', id, opened, error: null });
+    } catch (error) {
+      this.send(peer, { protocol: PROTOCOL, type: 'claudeOpened', id, opened: false, error: errorMessage(error) });
+    }
+  }
+
+  async openClaudeSession(cwd: string, sessionId: string): Promise<boolean> {
+    if (this.stopped || !this.runtime) throw new Error('Only the active AgentKeys owner can route Claude navigation');
+    if (!path.isAbsolute(cwd) || !CLAUDE_SESSION_ID.test(sessionId)) throw new Error('Invalid Claude navigation target');
+    if (await this.options.openClaudeSession?.(cwd, sessionId)) return true;
+    for (const peer of this.peers?.clients ?? []) {
+      if (peer.readyState !== WebSocket.OPEN) continue;
+      const id = ++this.sequence;
+      const opened = await new Promise<boolean>((resolve, reject) => {
+        const cleanup = (): void => {
+          clearTimeout(timer);
+          peer.off('message', receive);
+          peer.off('close', closed);
+        };
+        const closed = (): void => {
+          cleanup();
+          reject(new Error('Claude project window disconnected; retry opening the key'));
+        };
+        const receive = (data: WebSocket.RawData): void => {
+          let message: unknown;
+          try { message = JSON.parse(data.toString()); }
+          catch { return; } // The command handler reports malformed peer messages.
+          if (!isRecord(message) || message.type !== 'claudeOpened' || message.id !== id) return;
+          cleanup();
+          if (message.protocol !== PROTOCOL || typeof message.opened !== 'boolean' ||
+              (message.error !== null && typeof message.error !== 'string')) {
+            reject(new Error('Invalid Claude navigation response'));
+          } else if (message.error !== null) reject(new Error(message.error));
+          else resolve(message.opened);
+        };
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Claude project window did not respond; reload all VS Code windows and retry'));
+        }, 5000);
+        peer.on('message', receive);
+        peer.once('close', closed);
+        this.send(peer, { protocol: PROTOCOL, type: 'openClaude', id, cwd, sessionId });
+      });
+      if (opened) return true;
+    }
+    return false;
   }
 
   async execute(command: RuntimeCommand): Promise<void> {

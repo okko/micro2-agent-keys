@@ -63,7 +63,7 @@ export class StatusView implements vscode.TreeDataProvider<vscode.TreeItem>, vsc
         `${slotIdentifier(slot.slot)}: ${slot.state}`,
         slot.cwd,
         slot.sessionId ? `Session: ${slot.sessionId}` : 'No session bound',
-        slot.observation === 'claude-hooks' ? 'Claude Code hooks (opens project folder, not conversation)' : undefined,
+        slot.observation === 'claude-hooks' ? 'Claude Code hooks' : undefined,
         slot.stateChangedAt ? `Updated: ${slot.stateChangedAt}` : undefined,
         slot.runError,
       ].filter(Boolean).join('\n');

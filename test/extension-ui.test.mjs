@@ -15,6 +15,9 @@ test('bundled extension activates with six keys, attempts connection, renders li
   const registered = new Map();
   const errors = [];
   const warnings = [];
+  const executed = [];
+  const launched = [];
+  let claudeEnabled = true;
   let credentialReads = 0;
   let provider;
   const vscode = {
@@ -30,13 +33,18 @@ test('bundled extension activates with six keys, attempts connection, renders li
     },
     commands: {
       registerCommand(id, handler) { registered.set(id, handler); return { dispose() {} }; },
-      async executeCommand() {},
+      async executeCommand(...args) { executed.push(args); },
     },
     workspace: {
+      workspaceFolders: [{ uri: { scheme: 'file', fsPath: directory } }],
       getConfiguration: () => ({ get: () => '' }),
       onDidChangeConfiguration: () => ({ dispose() {} }),
     },
-    env: { uriScheme: 'vscode-insiders' },
+    extensions: {
+      getExtension: (id) => id === 'anthropic.claude-code' && claudeEnabled ? { async activate() {} } : undefined,
+    },
+    Uri: { parse: (url) => new URL(url) },
+    env: { uriScheme: 'vscode-insiders', async openExternal(uri) { launched.push(uri); return true; } },
   };
   const context = {
     asAbsolutePath: (relative) => path.resolve(relative),
@@ -126,4 +134,26 @@ test('bundled extension activates with six keys, attempts connection, renders li
   assert.match(warnings[0].options.detail, /Device: codex_micro \(SN1\)\nProfile: 2\nKeys: vscode00–vscode12/);
   assert.match(warnings[0].options.detail, /Map vscode13–vscode14 manually/);
   assert.match(warnings[0].options.detail, /Existing layers are not changed/);
+  const endpoint = JSON.parse(fs.readFileSync(path.join(
+    directory, '.local', 'state', 'eu.okko.agentkeys', 'claude-hooks-endpoint.json',
+  )));
+  const sessionId = '00000000-0000-4000-8000-000000000001';
+  for (const name of ['UserPromptSubmit', 'Stop']) {
+    const response = await fetch(`http://127.0.0.1:${endpoint.port}/event`, {
+      method: 'POST', headers: { authorization: `Bearer ${endpoint.token}` },
+      body: JSON.stringify({ hook_event_name: name, session_id: sessionId, cwd: directory }),
+    });
+    assert.equal(response.status, 204);
+  }
+  claudeEnabled = false;
+  await registered.get('eu.okko.agentkeys.openKey')(0);
+  assert.match(errors.at(-1), /Install or enable Claude Code/);
+  claudeEnabled = true;
+  await registered.get('eu.okko.agentkeys.openKey')(0);
+  await registered.get('eu.okko.agentkeys.openKey')(0);
+  assert.deepEqual(executed, [
+    ['claude-vscode.primaryEditor.open', sessionId],
+    ['claude-vscode.primaryEditor.open', sessionId],
+  ]);
+  assert.ok(launched.every((uri) => uri.protocol === 'vscode-insiders:' && uri.pathname === directory));
 });

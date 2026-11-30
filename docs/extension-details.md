@@ -193,7 +193,7 @@ Claude sessions share the configured keys with AHP sessions without identity col
   including for sandbox network prompts.
 - Tool results and input-resolution hooks resume blue.
 - `Stop` turns it green; `StopFailure` (API failure) turns it red.
-- `SessionEnd` releases the key.
+- `SessionEnd` turns the key idle but retains its exact-chat binding until reuse.
 
 Subagent events carrying `agent_id` are ignored. Prompt IDs, when supplied, correlate
 updates with the current turn. **Reset Keys** suppresses the current turn until a new
@@ -202,8 +202,6 @@ turn red until new hook evidence arrives.
 
 #### Limitations
 
-- **Claude keys open the project folder, not the exact conversation.** Green-key
-  acknowledgement works as usual.
 - Hooks are best-effort lifecycle observations, not authoritative snapshots. Missed
   events, Escape/cancellation without an end hook, or a Claude crash can leave a
   stale key; use **Reset Keys** to clear it.

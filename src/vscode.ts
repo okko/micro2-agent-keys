@@ -83,6 +83,7 @@ export interface VSCodeIntegrationOptions {
   onSlot?: (slot: VSCodeSlot) => void | Promise<void>;
   log?: (...args: unknown[]) => void;
   launch: (url: string) => Promise<void>;
+  launchClaude?: (cwd: string, sessionId: string, projectUrl: string) => Promise<void>;
 }
 
 export interface SessionStatus {
@@ -99,6 +100,7 @@ export class VSCodeIntegration {
   readonly onSlot: (slot: VSCodeSlot) => void | Promise<void>;
   readonly log: (...args: unknown[]) => void;
   readonly launch: (url: string) => Promise<void>;
+  readonly launchClaude: VSCodeIntegrationOptions['launchClaude'];
   enabledSlots: Set<number>;
   slots: (VSCodeSlot | null)[] = Array(INTEGRATION_SLOT_COUNT).fill(null);
   sessions = new Map<string, Session>();
@@ -112,6 +114,7 @@ export class VSCodeIntegration {
     this.onSlot = options.onSlot ?? (() => {});
     this.log = options.log ?? (() => {});
     this.launch = options.launch;
+    this.launchClaude = options.launchClaude;
     this.enabledSlots = new Set(options.enabledSlots ??
       Array.from({ length: INTEGRATION_SLOT_COUNT }, (_, index) => index));
   }
@@ -217,12 +220,18 @@ export class VSCodeIntegration {
     let session = this.sessions.get(id);
     if (event.hook_event_name === 'SessionEnd') {
       if (!session) return;
+      session.available = false;
+      session.run = { ...emptyRun(), requestId: session.run.requestId, terminal: 'cancelled' };
       if (session.boundSlot !== null) {
-        const index = session.boundSlot;
-        this.slots[index] = null;
-        await this.onSlot({ slot: index, state: 'idle' });
+        const slot = this.slots[session.boundSlot];
+        if (slot) {
+          slot.state = 'idle';
+          slot.runError = null;
+          slot.stateChangedAt = new Date().toISOString();
+          slot.lastEventAt = slot.stateChangedAt;
+          await this.onSlot({ ...slot });
+        }
       }
-      this.sessions.delete(id);
       this.save();
       return;
     }
@@ -469,20 +478,22 @@ export class VSCodeIntegration {
       const project = new URL(`${this.uriScheme}://file`);
       project.pathname = slot.cwd;
       url = project.toString();
-      this.log('Claude Code hooks do not provide conversation navigation; opening the project folder.');
+      if (!this.launchClaude) this.log('Claude session launcher is not configured; using the default URL launcher.');
     } else {
       url = buildSessionUrl(slot.cwd, slot.sessionId, slot.resource, this.uriScheme);
     }
-    await this.launch(url);
+    if (isClaude(session.id) && this.launchClaude) await this.launchClaude(slot.cwd, session.id.slice(7), url);
+    else await this.launch(url);
     const current = this.slots[index];
     if (current?.sessionId === session.id) {
-      if (current.state === 'error') {
+      if (current.state === 'error' && !isClaude(session.id)) {
         session.boundSlot = null;
         this.slots[index] = null;
         this.updateTargets();
         await this.onSlot({ slot: index, state: 'idle', stateChangedAt: new Date().toISOString() });
-      } else if (current.state === 'done') {
+      } else if (current.state === 'done' || current.state === 'error') {
         current.state = 'idle';
+        current.runError = null;
         current.stateChangedAt = new Date().toISOString();
         await this.onSlot({ ...current });
       }

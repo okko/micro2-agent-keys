@@ -50,6 +50,7 @@ interface RuntimeOptions {
   uriScheme: string;
   credentials: CredentialStore;
   launch: (url: string) => Promise<void>;
+  launchClaude?: (cwd: string, sessionId: string, projectUrl: string) => Promise<void>;
   log: (message: string) => void;
   createDevice?: (options: DeviceOptions) => Promise<InputConnection>;
   createSource?: () => AgentHostStateSource;
@@ -102,6 +103,7 @@ export class AgentKeysRuntime implements RuntimeService {
       agentHostSource: this.options.createSource?.() ??
         new LocalAgentHostStateSource({ registryPath: this.options.registryPath, log: this.log }),
       launch: this.options.launch,
+      launchClaude: this.options.launchClaude,
       log: this.log,
       onSlot: async () => {
         if (!this.stopped) await this.push();

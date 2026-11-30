@@ -25,7 +25,7 @@ async function fixture(t) {
   return { directory, integration, options, targets, opened };
 }
 
-test('Claude lifecycle shares slots with AHP, tracks input and terminal states, and retires sessions', async (t) => {
+test('Claude lifecycle shares slots with AHP and retains ended session navigation', async (t) => {
   const { directory, integration: i, targets, opened } = await fixture(t);
   const emit = (name, extra) => i.applyClaudeHook(hook(name, directory, extra));
   await i.applyAgentHostChatState(ID, { turns: [], activeTurn: { id: 'ahp-turn', responseParts: [] } }, {
@@ -70,9 +70,70 @@ test('Claude lifecycle shares slots with AHP, tracks input and terminal states, 
   assert.equal(i.slots[1].state, 'error');
   assert.equal(i.slots[1].runError, 'request.failed');
   await emit('SessionEnd');
-  assert.equal(i.slots[1], null);
-  assert.equal(i.sessions.has(`claude:${ID}`), false);
+  assert.equal(i.slots[1].state, 'idle');
+  assert.equal(i.slots[1].sessionId, `claude:${ID}`);
+  assert.equal(i.sessions.get(`claude:${ID}`).available, false);
+  await i.open(1);
+  await i.open(1);
+  assert.equal(opened.length, 3);
+  assert.ok(opened.every((url) => url === opened[0]));
   assert.equal(i.slots[0].state, 'running');
+});
+
+test('Claude failed and ended bindings remain openable across restart until reused', async (t) => {
+  const { directory, integration: i, options, opened } = await fixture(t);
+  await i.setEnabledSlots([0]);
+  await i.applyClaudeHook(hook('UserPromptSubmit', directory));
+  await i.applyClaudeHook(hook('StopFailure', directory));
+  i.launch = async () => { throw new Error('launch failed'); };
+  await assert.rejects(i.open(0), /launch failed/);
+  assert.equal(i.slots[0].state, 'error');
+  i.launch = options.launch;
+  await i.open(0);
+  await i.open(0);
+  assert.equal(i.slots[0].state, 'idle');
+  assert.equal(i.slots[0].sessionId, `claude:${ID}`);
+  await i.applyClaudeHook(hook('SessionEnd', directory));
+  i.stop();
+  const restored = new VSCodeIntegration({ ...options, enabledSlots: [0] });
+  await restored.start();
+  t.after(() => restored.stop());
+  await restored.open(0);
+  await restored.open(0);
+  assert.equal(opened.length, 4);
+  assert.ok(opened.every((url) => new URL(url).pathname === directory));
+  await restored.applyClaudeHook(hook('UserPromptSubmit', directory, { session_id: 'replacement' }));
+  assert.equal(restored.slots[0].sessionId, 'claude:replacement');
+  await restored.applyClaudeHook(hook('SessionEnd', directory));
+  assert.equal(restored.slots[0].sessionId, 'claude:replacement');
+  assert.equal(restored.slots[0].state, 'running');
+});
+
+test('Claude tab navigation receives the exact session and only acknowledges successful opening', async (t) => {
+  const { directory, options } = await fixture(t);
+  const opened = [];
+  let fail = true;
+  const i = new VSCodeIntegration({
+    ...options,
+    launchClaude: async (...args) => {
+      if (fail) throw new Error('Claude tab failed');
+      opened.push(args);
+    },
+  });
+  await i.start();
+  t.after(() => i.stop());
+  await i.applyClaudeHook(hook('UserPromptSubmit', directory));
+  await i.applyClaudeHook(hook('Stop', directory));
+  await assert.rejects(i.open(0), /Claude tab failed/);
+  assert.equal(i.slots[0].state, 'done');
+  fail = false;
+  await i.open(0);
+  await i.open(0);
+  assert.equal(i.slots[0].state, 'idle');
+  assert.equal(opened.length, 2);
+  assert.equal(opened[0][0], directory);
+  assert.equal(opened[0][1], ID);
+  assert.equal(new URL(opened[0][2]).pathname, directory);
 });
 
 test('reset suppresses ongoing hooks and restart does not invent a live Claude snapshot', async (t) => {
