@@ -158,16 +158,18 @@ Input again. Old deployment helpers are intentionally no longer included.
 ### Claude Code (optional)
 
 Claude Code runs independently of AHP. Agent Keys can track its local sessions,
-both in the Claude Code VS Code extension and in the terminal:
+both in
+[the Claude Code VS Code extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code)
+and in the terminal. This probably only makes sense if you run Claude Code in the VS Code extension.
 
 1. Configure your keys, then run **Agent Keys: Configure Claude Code Hooks**.
 2. Merge the displayed `hooks` entries into `~/.claude/settings.json` (all local
    projects) or a project's `.claude/settings.local.json` (that project only).
    Append to existing event arrays; do not overwrite other settings or hooks.
 3. Ensure Node.js 22 or newer is available as `node` on Claude's PATH, restart
-   Claude Code, and submit a new prompt. Opening Claude alone does not allocate a key.
+   Claude Code.
 
-Remove the added hook entries to disable tracking.
+To disable tracking, remove the added hook entries.
 
 #### How it works
 
