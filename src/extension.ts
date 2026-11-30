@@ -34,20 +34,41 @@ export function activate(context: vscode.ExtensionContext): void {
   const credentials = secretCredentials(context.secrets);
   // Hardware and slot identities are shared across windows, workspaces, and profiles.
   const directory = path.join(os.homedir(), '.local', 'state', 'eu.okko.agentkeys');
+  const launch = async (url: string): Promise<void> => {
+    if (!await vscode.env.openExternal(vscode.Uri.parse(url))) {
+      throw new Error('VS Code could not open the session link; the key binding was retained');
+    }
+  };
   let lastFollowerLog: string | undefined;
   coordinator = new Coordinator({
     directory,
     log,
+    openClaudeSession: async (cwd, sessionId) => {
+      const matches = vscode.workspace.workspaceFolders?.some(({ uri }) =>
+        uri.scheme === 'file' && path.resolve(uri.fsPath) === path.resolve(cwd));
+      if (!matches) return false;
+      const claude = vscode.extensions.getExtension('anthropic.claude-code');
+      if (!claude) throw new Error('Install or enable Claude Code in the project window to open its session tab');
+      await claude.activate();
+      await vscode.commands.executeCommand('claude-vscode.primaryEditor.open', sessionId);
+      return true;
+    },
     createRuntime: () => new AgentKeysRuntime({
       directory,
       registryPath: registryPath(context),
       uriScheme: vscode.env.uriScheme,
       credentials,
+      claudeHookScript: context.asAbsolutePath('dist/claude-hook.cjs'),
       log,
-      launch: async (url) => {
-        if (!await vscode.env.openExternal(vscode.Uri.parse(url))) {
-          throw new Error('VS Code could not open the session link; the key binding was retained');
+      launch,
+      launchClaude: async (cwd, sessionId, projectUrl) => {
+        await launch(projectUrl);
+        // A newly opened project's extension host may not have joined the coordinator yet.
+        for (let attempt = 0; attempt < 20; attempt++) {
+          if (await current.openClaudeSession(cwd, sessionId)) return;
+          await new Promise((resolve) => setTimeout(resolve, 250));
         }
+        throw new Error('The Claude project window is not ready; enable Agent Keys there and retry');
       },
     }),
     onChange: (state) => {
@@ -75,6 +96,16 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   command('eu.okko.agentkeys.showStatus', () => vscode.commands.executeCommand('eu.okko.agentkeys.keys.focus'));
   command('eu.okko.agentkeys.showLogs', () => output.show());
+  command('eu.okko.agentkeys.configureClaudeHooks', async () => {
+    if (!provider.state.snapshot?.keyCount) throw new Error('Choose AgentKeys: Configure Keys first');
+    const document = await vscode.workspace.openTextDocument(
+      vscode.Uri.file(path.join(directory, 'claude-hooks-settings.json')),
+    );
+    await vscode.window.showTextDocument(document);
+    await vscode.window.showInformationMessage(
+      'AgentKeys: Merge these hooks into ~/.claude/settings.json without replacing existing hooks, then restart Claude Code. Requires Node.js on PATH. Claude keys open the tracked session in the project window; enable Claude Code and Agent Keys there.',
+    );
+  });
   command('eu.okko.agentkeys.configureKeys', async () => {
     const count = await vscode.window.showInputBox({
       title: 'AgentKeys: Configure Keys',

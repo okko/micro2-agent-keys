@@ -6,6 +6,7 @@ import type { CredentialStore } from './input-credentials.js';
 import { LocalAgentHostStateSource, type AgentHostStateSource } from './agent-host.js';
 import { STATES } from './states.js';
 import { VSCodeIntegration, type VSCodeSlot } from './vscode.js';
+import { ClaudeHooksReceiver } from './claude-hooks.js';
 
 export interface RuntimeSnapshot {
   keyCount: number | null;
@@ -49,10 +50,12 @@ interface RuntimeOptions {
   uriScheme: string;
   credentials: CredentialStore;
   launch: (url: string) => Promise<void>;
+  launchClaude?: (cwd: string, sessionId: string, projectUrl: string) => Promise<void>;
   log: (message: string) => void;
   createDevice?: (options: DeviceOptions) => Promise<InputConnection>;
   createSource?: () => AgentHostStateSource;
   retryMs?: number;
+  claudeHookScript?: string;
 }
 
 export function errorMessage(error: unknown): string {
@@ -72,6 +75,7 @@ export class AgentKeysRuntime implements RuntimeService {
   private readonly configPath: string;
   private operations: Promise<void> = Promise.resolve();
   private layerWriting = false;
+  private claudeHooks: ClaudeHooksReceiver | null = null;
 
   constructor(private readonly options: RuntimeOptions) {
     this.configPath = path.join(options.directory, 'config.json');
@@ -99,6 +103,7 @@ export class AgentKeysRuntime implements RuntimeService {
       agentHostSource: this.options.createSource?.() ??
         new LocalAgentHostStateSource({ registryPath: this.options.registryPath, log: this.log }),
       launch: this.options.launch,
+      launchClaude: this.options.launchClaude,
       log: this.log,
       onSlot: async () => {
         if (!this.stopped) await this.push();
@@ -106,6 +111,13 @@ export class AgentKeysRuntime implements RuntimeService {
     });
     this.integration = integration;
     await integration.start();
+    if (this.options.claudeHookScript) {
+      const receiver = new ClaudeHooksReceiver(
+        this.options.directory, (event) => integration.applyClaudeHook(event), this.log,
+      );
+      await receiver.start(this.options.claudeHookScript);
+      this.claudeHooks = receiver;
+    }
     this.beginConnect();
   }
 
@@ -161,6 +173,8 @@ export class AgentKeysRuntime implements RuntimeService {
         await this.disconnect();
         if (command.type === 'forgetAuthorization') await this.options.credentials.remove();
         if (this.integration) {
+          await this.claudeHooks?.stop();
+          this.claudeHooks = null;
           this.integration.stop();
           await this.startIntegration(this.integration.enabledSlots.size);
         }
@@ -297,6 +311,8 @@ export class AgentKeysRuntime implements RuntimeService {
   async stop(): Promise<void> {
     this.stopped = true;
     await this.operations;
+    await this.claudeHooks?.stop();
+    this.claudeHooks = null;
     try { this.integration?.stop(); }
     finally { await this.disconnect(); }
   }

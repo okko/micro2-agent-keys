@@ -2,7 +2,7 @@
   "name": "agent-keys",
   "displayName": "Agent Keys for Work Louder keyboards",
   "publisher": "okko",
-  "version": "4.1.0",
+  "version": "4.3.0",
   "license": "MIT",
   "icon": "media/agentkeys.png",
   "description": "Show local agent session status on Work Louder keyboards and open conversations with configured keys.",
@@ -49,11 +49,17 @@
       "eu-okko-agentkeys": [
         {
           "id": "eu.okko.agentkeys.keys",
-          "name": "Keys"
+          "name": "Keys",
+          "icon": "media/agentkeys.png"
         }
       ]
     },
     "commands": [
+      {
+        "command": "eu.okko.agentkeys.configureClaudeHooks",
+        "title": "Configure Claude Code Hooks",
+        "category": "Agent Keys"
+      },
       {
         "command": "eu.okko.agentkeys.showStatus",
         "title": "Show Keys",

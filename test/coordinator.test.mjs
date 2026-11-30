@@ -21,10 +21,11 @@ function fixture(t) {
   const states = [];
   let live = 0;
   let maxLive = 0;
-  const create = (port = 0) => {
+  const create = (port = 0, openClaudeSession) => {
     const index = coordinators.length;
     const coordinator = new Coordinator({
       directory, port, retryMs: 20, log() {},
+      openClaudeSession,
       onChange(state) { states[index] = state; },
       createRuntime() {
         const runtime = {
@@ -95,4 +96,31 @@ test('coordination rejects unauthenticated clients and does not expose a public 
   assert.match(error.message, /403/);
   client.terminate();
   assert.equal(f.runtimes[0].commands.length, 0);
+});
+
+test('Claude navigation reaches the matching window and propagates failures without opening elsewhere', async (t) => {
+  const f = fixture(t);
+  const opened = [];
+  const owner = f.create(0, async (cwd, id) => {
+    if (cwd !== '/owner') return false;
+    opened.push(['owner', id]);
+    return true;
+  });
+  await waitFor(() => f.states[0]?.role === 'owner');
+  f.create(owner.port, async (cwd, id) => {
+    if (cwd !== '/project') return false;
+    if (id === 'failed') throw new Error('Claude command failed');
+    opened.push(['follower', id]);
+    return true;
+  });
+  await waitFor(() => f.states[1]?.role === 'follower');
+  assert.equal(await owner.openClaudeSession('/project', 'session-1'), true);
+  assert.equal(await owner.openClaudeSession('/project', 'session-1'), true);
+  assert.equal(await owner.openClaudeSession('/owner', 'session-2'), true);
+  assert.equal(await owner.openClaudeSession('/unopened', 'session-3'), false);
+  await assert.rejects(owner.openClaudeSession('/project', 'failed'), /Claude command failed/);
+  await assert.rejects(owner.openClaudeSession('/project', '../invalid'), /Invalid Claude navigation target/);
+  assert.deepEqual(opened, [
+    ['follower', 'session-1'], ['follower', 'session-1'], ['owner', 'session-2'],
+  ]);
 });
