@@ -139,7 +139,11 @@ async function hostFixture(t, options = {}) {
           jsonrpc: '2.0',
           id: request.id,
           result: {
-            snapshot: { resource: request.params.channel, state: { ...state, resource: request.params.channel }, fromSeq: seq },
+            snapshot: {
+              resource: request.params.channel,
+              state: options.snapshotState ?? { ...state, resource: request.params.channel },
+              fromSeq: seq,
+            },
           },
         }));
       }
@@ -210,6 +214,12 @@ async function hostFixture(t, options = {}) {
     },
   };
 }
+
+test('rejects empty Agent Host chat snapshots', async (t) => {
+  const host = await hostFixture(t, { snapshotState: {} });
+  await waitFor(() => host.logs.some((log) => log.includes('subscription')), 'empty snapshot was not rejected');
+  assert.equal(host.states.length, 0);
+});
 
 function questionAction() {
   return {

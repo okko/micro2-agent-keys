@@ -185,10 +185,14 @@ interface ChatObservation {
   subscription?: Subscription;
 }
 
+function isChatState(state: Snapshot['state'], channel: string): state is ChatState {
+  return Boolean(state && 'turns' in state && Array.isArray(state.turns) && state.resource === channel);
+}
+
 function chatState(snapshot: Snapshot, channel: string): ChatState {
   const state = snapshot.state;
   if (snapshot.resource !== channel || !Number.isSafeInteger(snapshot.fromSeq) || snapshot.fromSeq < 0 ||
-      !state || !('turns' in state) || !Array.isArray(state.turns) || state.resource !== channel) {
+      !isChatState(state, channel)) {
     throw new Error('Invalid Agent Host chat snapshot');
   }
   return state;
