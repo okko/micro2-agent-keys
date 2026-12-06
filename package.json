@@ -163,7 +163,7 @@
     "dev:mcp-auth-evidence-server": "node scripts/dev/mcp-auth-evidence-server.mjs",
     "dev:mcp-evidence-server": "node scripts/dev/mcp-evidence-server.mjs",
     "verify:vscode-update": "node scripts/dev/verify-vscode-update.mjs",
-    "test": "pnpm --silent run build && node --test test/*.test.mjs"
+    "test": "pnpm --silent run build && node scripts/test.mjs"
   },
   "dependencies": {
     "@microsoft/agent-host-protocol": "^1.0.0",

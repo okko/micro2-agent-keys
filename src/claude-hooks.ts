@@ -108,17 +108,21 @@ export class ClaudeHooksReceiver {
       const helper = path.join(this.directory, 'claude-hook.cjs');
       fs.copyFileSync(scriptPath, helper);
       fs.chmodSync(helper, 0o600);
-      const command = `node '${helper.replaceAll("'", "'\\''")}'`;
+      const windows = process.platform === 'win32';
+      const command = `node '${helper.replaceAll("'", windows ? "''" : "'\\''")}'`;
       fs.writeFileSync(path.join(this.directory, 'claude-hooks-settings.json'), JSON.stringify({
         hooks: Object.fromEntries(CLAUDE_EVENTS.map((event) => [event, [{
-          hooks: [{ type: 'command', command, timeout: 5 }],
+          hooks: [{ type: 'command', command, shell: windows ? 'powershell' : 'bash', timeout: 5 }],
         }]])),
       }, null, 2), { mode: 0o600 });
       const endpoint = path.join(this.directory, 'claude-hooks-endpoint.json');
       fs.writeFileSync(`${endpoint}.tmp`, JSON.stringify({ port: address.port, token }), { mode: 0o600 });
       fs.renameSync(`${endpoint}.tmp`, endpoint);
     } catch (error) {
-      await this.stop();
+      try { await this.stop(); }
+      catch (cleanupError) {
+        this.log(`Claude hook cleanup failed: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+      }
       throw error;
     }
   }
@@ -127,11 +131,14 @@ export class ClaudeHooksReceiver {
     const server = this.server;
     this.server = undefined;
     if (!server) return;
-    fs.rmSync(path.join(this.directory, 'claude-hooks-endpoint.json'), { force: true });
-    await new Promise<void>((resolve) => {
-      server.close(() => resolve());
-      server.closeAllConnections();
-    });
-    await this.pending;
+    try {
+      fs.rmSync(path.join(this.directory, 'claude-hooks-endpoint.json'), { force: true });
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+      await this.pending;
+    }
   }
 }

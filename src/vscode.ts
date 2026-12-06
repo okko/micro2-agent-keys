@@ -12,7 +12,7 @@ import {
   snapshotEvents,
   type RunState,
 } from './vscode-chat-state.js';
-import { SESSION_ID, buildSessionUrl } from './session-url.js';
+import { SESSION_ID, buildProjectUrl, buildSessionUrl } from './session-url.js';
 
 const SCHEMA_VERSION = 2;
 const isClaude = (id: string): boolean => id.startsWith('claude:');
@@ -475,9 +475,7 @@ export class VSCodeIntegration {
     }
     let url: string;
     if (isClaude(session.id)) {
-      const project = new URL(`${this.uriScheme}://file`);
-      project.pathname = slot.cwd;
-      url = project.toString();
+      url = buildProjectUrl(slot.cwd, this.uriScheme);
       if (!this.launchClaude) this.log('Claude session launcher is not configured; using the default URL launcher.');
     } else {
       url = buildSessionUrl(slot.cwd, slot.sessionId, slot.resource, this.uriScheme);

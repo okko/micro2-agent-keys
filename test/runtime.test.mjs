@@ -118,6 +118,27 @@ test('Claude helper drives runtime lighting and survives receiver restart', asyn
   assert.equal(fs.existsSync(path.join(f.directory, 'claude-hooks-endpoint.json')), false);
 });
 
+test('optional hook setup failure preserves Input and AHP and restart retries setup', async (t) => {
+  const f = fixture(t, { claudeHookScript: path.join(os.tmpdir(), 'missing-agentkeys-helper.cjs') });
+  await f.runtime.start();
+  await waitFor(() => f.runtime.snapshot().connected);
+  await f.sources[0].emit(active());
+  assert.equal(f.runtime.snapshot().slots[0].state, 'running');
+  assert.ok(f.runtime.snapshot().logs.some((line) => line.includes('Optional Claude hooks unavailable:')));
+  assert.equal(fs.existsSync(path.join(f.directory, 'claude-hooks-endpoint.json')), false);
+  f.options.claudeHookScript = path.resolve('scripts/claude-hook.cjs');
+  await f.runtime.execute({ type: 'restart' });
+  await waitFor(() => f.runtime.snapshot().connected);
+  const endpoint = JSON.parse(fs.readFileSync(path.join(f.directory, 'claude-hooks-endpoint.json')));
+  const response = await fetch(`http://127.0.0.1:${endpoint.port}/event`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${endpoint.token}` },
+    body: JSON.stringify({ session_id: 'claude-retry', cwd: f.directory, hook_event_name: 'UserPromptSubmit' }),
+  });
+  assert.equal(response.status, 204);
+  assert.ok(f.runtime.snapshot().slots.some((slot) => slot.sessionId === 'claude:claude-retry'));
+});
+
 test('changing key count clears disabled lights and rejects disabled key commands', async (t) => {
   const f = fixture(t);
   await f.runtime.start();

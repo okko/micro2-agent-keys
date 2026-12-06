@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
@@ -36,7 +37,10 @@ test('bundled extension activates with six keys, attempts connection, renders li
       async executeCommand(...args) { executed.push(args); },
     },
     workspace: {
-      workspaceFolders: [{ uri: { scheme: 'file', fsPath: directory } }],
+      workspaceFolders: [{ uri: {
+        scheme: 'file',
+        fsPath: process.platform === 'win32' ? directory.toUpperCase().replaceAll('\\', '/') : directory,
+      } }],
       getConfiguration: () => ({ get: () => '' }),
       onDidChangeConfiguration: () => ({ dispose() {} }),
     },
@@ -155,5 +159,6 @@ test('bundled extension activates with six keys, attempts connection, renders li
     ['claude-vscode.primaryEditor.open', sessionId],
     ['claude-vscode.primaryEditor.open', sessionId],
   ]);
-  assert.ok(launched.every((uri) => uri.protocol === 'vscode-insiders:' && uri.pathname === directory));
+  assert.ok(launched.every((uri) => uri.protocol === 'vscode-insiders:' &&
+    fileURLToPath(`file://${uri.pathname}`) === directory));
 });

@@ -84,11 +84,11 @@ test('unsupported saved state fails explicitly rather than migrating daemon data
 test('opening preserves advertised provider and chat fragments with encoded project paths', async (t) => {
   const f = fixture(t);
   const resource = `agent-host-claude:/${IDS[0]}#${IDS[2]}`;
-  const url = new URL(buildSessionUrl('/tmp/Prøject space', IDS[0], resource));
+  const url = new URL(buildSessionUrl('/tmp/Prøject space', IDS[0], resource, 'vscode', 'darwin'));
   assert.equal(url.pathname, '/tmp/Pr%C3%B8ject%20space');
   assert.equal(url.searchParams.get('session'), resource);
   assert.equal(url.hash, '');
-  assert.equal(new URL(buildSessionUrl('/tmp', IDS[0], resource, 'vscode-insiders')).protocol, 'vscode-insiders:');
+  assert.equal(new URL(buildSessionUrl('/tmp', IDS[0], resource, 'vscode-insiders', 'darwin')).protocol, 'vscode-insiders:');
   await f.integration.start();
   await f.source.emit(IDS[0], active(), f.descriptor(0, resource));
   await f.integration.open(0);

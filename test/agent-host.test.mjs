@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { WebSocketServer } from 'ws';
 import {
@@ -11,6 +13,10 @@ import {
 } from '../dist/agent-host.js';
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000000';
+const projectPath = (name = 'agentkeys-project') => path.join(os.tmpdir(), name);
+const projectUri = (name) => pathToFileURL(projectPath(name)).href;
+const ipcPath = (name) => process.platform === 'win32'
+  ? `\\\\.\\pipe\\${name}` : path.join(os.tmpdir(), `${name}.sock`);
 
 async function waitFor(predicate, message) {
   const deadline = Date.now() + 3_000;
@@ -26,7 +32,7 @@ function endpoint(overrides = {}) {
     schemaVersion: 1,
     pid: process.pid,
     instanceId: 'test-instance',
-    endpointPath: path.join(os.tmpdir(), 'agentkeys-unused.sock'),
+    endpointPath: ipcPath('agentkeys-unused'),
     connectionToken: 'test-token',
     protocolVersion: '0.9.0',
     ...overrides,
@@ -48,7 +54,7 @@ test('reads live shared and per-instance Agent Host endpoint metadata', (t) => {
     schemaVersion: 2,
     pid: process.pid,
     instanceId: 'current',
-    endpoint: { type: 'socket', path: path.join(os.tmpdir(), 'agentkeys-current.sock') },
+    endpoint: { type: 'socket', path: ipcPath('agentkeys-current') },
     connectionToken: 'current-token',
     protocolVersion: '0.9.0',
   }));
@@ -61,7 +67,7 @@ test('reads live shared and per-instance Agent Host endpoint metadata', (t) => {
 
 async function hostFixture(t, options = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentkeys-agent-host-source-'));
-  const socketPath = path.join(os.tmpdir(), `agentkeys-ahp-${process.pid}-${Date.now()}.sock`);
+  const socketPath = ipcPath(`ak-${randomUUID().slice(0, 8)}`);
   const token = 'source-test-token';
   const server = http.createServer();
   const webSockets = new WebSocketServer({ noServer: true });
@@ -69,6 +75,7 @@ async function hostFixture(t, options = {}) {
   const states = [];
   const unavailable = [];
   const logs = [];
+  let rejectedConnections = 0;
   const channel = 'ahp-chat:/11111111-1111-4111-8111-111111111111';
   let state = {
     resource: channel, title: '', modifiedAt: '2026-10-14T09:00:00Z', status: 8,
@@ -76,7 +83,7 @@ async function hostFixture(t, options = {}) {
   };
   let catalog = options.catalog ?? (options.discoveryOnly ? [] : [{
     resource: `ahp-session:/${SESSION_ID}`, provider: 'copilotcli',
-    workingDirectories: ['file:///tmp/agentkeys-project'], defaultChat: channel,
+    workingDirectories: [projectUri()], defaultChat: channel,
     title: '', status: 8, createdAt: '', modifiedAt: '',
   }]);
   let replay = [];
@@ -85,6 +92,7 @@ async function hostFixture(t, options = {}) {
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
     if (url.searchParams.get('tkn') !== token) {
+      rejectedConnections++;
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
       socket.destroy();
       return;
@@ -143,7 +151,12 @@ async function hostFixture(t, options = {}) {
     server.listen(socketPath, resolve);
   });
   fs.writeFileSync(path.join(directory, 'metadata.json'), JSON.stringify([
-    endpoint({ endpointPath: socketPath, connectionToken: token }),
+    endpoint({
+      schemaVersion: options.schemaVersion ?? 2,
+      endpointPath: socketPath,
+      endpoint: { type: 'socket', path: socketPath },
+      connectionToken: options.invalidToken ? 'wrong-token' : token,
+    }),
   ]));
 
   const source = new LocalAgentHostStateSource({
@@ -158,7 +171,7 @@ async function hostFixture(t, options = {}) {
     await new Promise((resolve) => webSockets.close(resolve));
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(directory, { recursive: true, force: true });
-    fs.rmSync(socketPath, { force: true });
+    if (process.platform !== 'win32') fs.rmSync(socketPath, { force: true });
   });
   source.start(
     (sessionId, state, descriptor) => states.push({ sessionId, state, descriptor }),
@@ -167,6 +180,7 @@ async function hostFixture(t, options = {}) {
   if (!options.discoveryOnly) source.setSessions([SESSION_ID]);
   return {
     source, requests, states, unavailable, logs, channel, webSockets,
+    rejectedConnections: () => rejectedConnections,
     action(action, serverSeq = ++seq) {
       for (const client of webSockets.clients) client.send(JSON.stringify({
         jsonrpc: '2.0', method: 'action', params: { channel, serverSeq, action },
@@ -280,12 +294,12 @@ test('discovers catalog sessions and follows root notifications', async (t) => {
   await waitFor(() => host.requests.some((request) => request.params.cursor === 'page-2'), 'catalog pagination missing');
   host.setCatalog([{
     resource: `copilotcli:/${SESSION_ID}`, provider: 'copilotcli',
-    workingDirectories: ['file:///tmp/agentkeys-project'], defaultChat: host.channel,
+    workingDirectories: [projectUri()], defaultChat: host.channel,
     title: '', status: 8, createdAt: '', modifiedAt: '',
   }]);
   await waitFor(() => host.states.length === 1, 'catalog session was not subscribed');
   assert.deepEqual(host.states[0].descriptor, {
-    id: SESSION_ID, cwd: '/tmp/agentkeys-project',
+    id: SESSION_ID, cwd: projectPath(),
     resource: `agent-host-copilotcli:/${SESSION_ID}`, chatResource: host.channel,
   });
   assert.equal(host.requests.filter((request) => request.method === 'listSessions').length, 2);
@@ -294,7 +308,7 @@ test('discovers catalog sessions and follows root notifications', async (t) => {
 test('idle catalog entries subscribe only when activity starts and advertised chat URIs are used', async (t) => {
   const resource = `ahp-session:/${SESSION_ID}`;
   const catalog = [{
-    resource, provider: 'claude', workingDirectories: ['file:///tmp/agentkeys-project'],
+    resource, provider: 'claude', workingDirectories: [projectUri()],
     defaultChat: 'ahp-chat:/advertised-chat', title: '', status: 1, createdAt: '', modifiedAt: '',
   }];
   const host = await hostFixture(t, { discoveryOnly: true, catalog });
@@ -304,9 +318,9 @@ test('idle catalog entries subscribe only when activity starts and advertised ch
   await waitFor(() => host.states.length === 1, 'active catalog entry missing');
   assert.equal(host.requests.find((request) => request.method === 'subscribe').params.channel, 'ahp-chat:/advertised-chat');
   assert.equal(host.states[0].descriptor.resource, `agent-host-claude:/${SESSION_ID}`);
-  host.summaryChanged(resource, { workingDirectories: ['file:///tmp/new-project'] });
+  host.summaryChanged(resource, { workingDirectories: [projectUri('new-project')] });
   await waitFor(() => host.states.length === 2, 'working-directory update missing');
-  assert.equal(host.states[1].descriptor.cwd, '/tmp/new-project');
+  assert.equal(host.states[1].descriptor.cwd, projectPath('new-project'));
   assert.equal(host.requests.filter((request) => request.method === 'listSessions').length, 1);
 });
 
@@ -315,7 +329,7 @@ for (const stage of ['initial catalog', 'root update']) {
     const pendingId = '00000000-0000-4000-8000-000000000001';
     const pending = {
       resource: `ahp-session:/${pendingId}`, provider: 'copilotcli',
-      workingDirectories: ['file:///tmp/pending-project'],
+      workingDirectories: [projectUri('pending-project')],
       title: '', status: 8, createdAt: '', modifiedAt: '',
     };
     const valid = {
@@ -331,9 +345,9 @@ for (const stage of ['initial catalog', 'root update']) {
     if (stage === 'root update') host.setCatalog([pending, valid]);
 
     // A subsequent root update confirms the catalog consumer survived the incomplete entry.
-    host.summaryChanged(valid.resource, { workingDirectories: ['file:///tmp/updated-project'] });
+    host.summaryChanged(valid.resource, { workingDirectories: [projectUri('updated-project')] });
     await waitFor(
-      () => host.states.some(({ descriptor }) => descriptor.cwd === '/tmp/updated-project'),
+      () => host.states.some(({ descriptor }) => descriptor.cwd === projectPath('updated-project')),
       'valid session stopped receiving catalog updates'
     );
     assert.equal(host.requests.filter(({ method }) => method === 'subscribe').length, 1);
@@ -371,4 +385,22 @@ test('does not subscribe to a target absent from the host catalog', async (t) =>
   await waitFor(() => host.requests.some((request) => request.method === 'listSessions'), 'catalog request missing');
   assert.equal(host.requests.some((request) => request.method === 'subscribe'), false);
   assert.equal(host.states.length, 0);
+});
+
+for (const schemaVersion of [1, 2]) {
+  test(`authenticates over native IPC using endpoint schema ${schemaVersion}`, async (t) => {
+    const host = await hostFixture(t, { schemaVersion });
+    await waitFor(() => host.states.length === 1, 'authenticated native IPC snapshot missing');
+    assert.equal(host.rejectedConnections(), 0);
+    assert.equal(host.states[0].descriptor.cwd, projectPath());
+  });
+}
+
+test('invalid IPC credentials cannot discover or subscribe to sessions', async (t) => {
+  const host = await hostFixture(t, { invalidToken: true });
+  await waitFor(() => host.logs.length > 0, 'authentication failure not reported');
+  assert.ok(host.rejectedConnections() > 0);
+  assert.deepEqual(host.requests, []);
+  assert.deepEqual(host.states, []);
+  assert.ok(host.logs.every((line) => !line.includes('wrong-token')));
 });

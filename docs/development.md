@@ -43,6 +43,14 @@ Tests use isolated configuration, fake devices, and loopback WebSocket servers.
 They do not require a keyboard, Input approval, real credentials, or live sessions.
 Run outside restricted sandboxes because the integration tests bind local sockets.
 
+The [platform workflow](../.github/workflows/platforms.yml) runs the same suite on
+macOS and Windows. It packages on macOS and transfers that exact VSIX to a Windows
+job, which runs the real extension-host smoke test with standalone Node removed
+from PATH. Native AHP integration tests use Windows named pipes or Unix sockets
+as appropriate. The test runner enumerates files without shell glob expansion.
+See [Windows testing](windows.md) for a no-build, no-Node test-engineer handoff.
+The capture and installed-build verification tools remain macOS development tools.
+
 ## Runtime boundaries
 
 - `extension.ts`: activation, commands, SecretStorage, URI opening, and Output channel.
@@ -73,6 +81,11 @@ Configuration and bindings share `~/.local/state/eu.okko.agentkeys/` across
 windows/profiles; SecretStorage is profile-scoped. The owner's AHP registry and URI
 scheme apply to the shared runtime. Protocol version mismatch is reported explicitly.
 Do not synchronize device bindings or credentials via Settings Sync.
+
+On Windows the state directory is `%USERPROFILE%\.local\state\eu.okko.agentkeys`.
+POSIX file modes do not set Windows ACLs: state files inherit the user profile's
+access controls. Do not place the profile/state directory in a broadly accessible
+share. Verify ACLs separately from the platform-conditioned Unix mode assertions.
 
 ## Manual acceptance check
 
