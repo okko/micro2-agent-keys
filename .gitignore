@@ -1,7 +1,7 @@
 node_modules/
 dist/
 AgentKeys.app/
-*.vsix
+/*.vsix
 *.log
 keymap.live.json
 .DS_Store
