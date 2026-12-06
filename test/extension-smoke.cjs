@@ -26,7 +26,7 @@ async function run() {
   assert.ok(fs.existsSync(endpoint), 'Core runtime and optional hook receiver must start without external Node');
   for (const file of ['dist/claude-hook.cjs', 'dist/licenses/input-kit-LICENSE',
     'dist/licenses/ws-LICENSE', 'dist/licenses/agent-host-protocol-LICENSE']) {
-    assert.ok(fs.existsSync(extension.asAbsolutePath(file)), `Packaged file missing: ${file}`);
+    assert.ok(fs.existsSync(path.join(extension.extensionPath, file)), `Packaged file missing: ${file}`);
   }
   console.log('AgentKeys extension-host smoke test passed: activated, commands registered, sidebar opened.');
   if (process.env.AGENTKEYS_SMOKE_RESULT) {

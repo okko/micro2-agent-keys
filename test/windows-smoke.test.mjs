@@ -32,6 +32,45 @@ test('extension-host smoke failure writes the assertion stack and still rejects'
   assert.equal(errors[0][0], 'AgentKeys extension-host smoke test failed:');
 });
 
+test('smoke checks packaged files using the Extension API and reports missing files', async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'agentkeys-smoke-api-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const extensionPath = path.join(directory, 'extension');
+  const files = ['dist/claude-hook.cjs', 'dist/licenses/input-kit-LICENSE',
+    'dist/licenses/ws-LICENSE', 'dist/licenses/agent-host-protocol-LICENSE'];
+  for (const file of [...files.map((name) => path.join(extensionPath, name)),
+    path.join(directory, '.local/state/eu.okko.agentkeys/claude-hooks-endpoint.json')]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '');
+  }
+  const result = path.join(directory, 'smoke-passed.json');
+  const extension = {
+    id: 'okko.agent-keys', extensionPath, packageJSON: { version: 'test' }, isActive: false,
+    async activate() { this.isActive = true; },
+  };
+  const commands = ['showStatus', 'configureKeys', 'addLayer', 'reset', 'restart', 'showLogs',
+    'forgetAuthorization', 'configureClaudeHooks'].map((name) => `eu.okko.agentkeys.${name}`);
+  commands.push('workbench.view.extension.eu-okko-agentkeys');
+  const vscode = {
+    extensions: { getExtension: () => extension },
+    commands: { async getCommands() { return commands; }, async executeCommand() {} },
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(new URL('./extension-smoke.cjs', import.meta.url), 'utf8'), {
+    exports: module.exports,
+    require: (name) => name === 'vscode' ? vscode :
+      name === 'node:os' ? { homedir: () => directory } : require(name),
+    process: { env: { AGENTKEYS_SMOKE_RESULT: result }, platform: process.platform },
+    WebSocket: function () {}, Error, console: { log() {}, error() {} },
+  });
+  await module.exports.run();
+  assert.equal(JSON.parse(fs.readFileSync(result)).extension, extension.id);
+  fs.rmSync(result);
+  fs.rmSync(path.join(extensionPath, files[0]));
+  await assert.rejects(module.exports.run(), /Packaged file missing: dist\/claude-hook.cjs/);
+  assert.equal(fs.existsSync(result), false);
+});
+
 test('Windows launcher prints captured process errors in public diagnostics and fails', {
   skip: process.platform !== 'win32' ? 'Requires Windows PowerShell and Start-Process' : false,
 }, (t) => {
@@ -65,5 +104,5 @@ test('Windows launcher prints captured process errors in public diagnostics and 
   assert.notEqual(launched.status, 0);
   assert.match(launched.stdout, /::group::Smoke diagnostic: vscode-stderr\.log/);
   assert.match(launched.stdout, /bad option: --extensionDevelopmentPath/);
-  assert.match(launched.stderr, /VSIX smoke test exited with code/);
+  assert.match(launched.stderr, /VSIX smoke test exited with code 9\b/);
 });

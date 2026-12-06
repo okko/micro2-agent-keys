@@ -58,11 +58,15 @@ try {
     )
     $process = Start-Process -FilePath $CodeExecutable -ArgumentList $arguments -PassThru `
         -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    # Retain the native handle so Windows PowerShell can read ExitCode after exit.
+    $null = $process.Handle
     if (-not $process.WaitForExit(180000)) {
         Stop-Process -Id $process.Id -Force
         throw 'VSIX smoke test timed out after 3 minutes'
     }
-    if ($process.ExitCode -ne 0) { throw "VSIX smoke test exited with code $($process.ExitCode)" }
+    $exitCode = $process.ExitCode
+    if ($null -eq $exitCode) { throw 'VSIX smoke test exited but its exit code could not be read' }
+    if ($exitCode -ne 0) { throw "VSIX smoke test exited with code $exitCode" }
     if (-not (Test-Path -LiteralPath $env:AGENTKEYS_SMOKE_RESULT)) {
         throw 'VS Code exited without completing the extension-host assertions'
     }
