@@ -166,9 +166,9 @@
     "test": "pnpm --silent run build && node scripts/test.mjs"
   },
   "dependencies": {
-    "@microsoft/agent-host-protocol": "^1.0.0",
-    "@worklouder/input-kit": "^0.4.0",
-    "ws": "^8.21.3"
+    "@microsoft/agent-host-protocol": "^1.1.0",
+    "@worklouder/input-kit": "^0.5.0",
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=22.4",
@@ -177,9 +177,9 @@
   "devDependencies": {
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.146.0",
-    "@types/ws": "^8.18.1",
+    "@types/ws": "^8.18.2",
     "@vscode/vsce": "^4.1.1",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.25.12",
     "typescript": "^7.0.2"
   }
 }
