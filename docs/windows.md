@@ -67,7 +67,10 @@ The script downloads an isolated x64 VS Code at the VSIX's minimum supported
 version, checks package contents, launches the extracted packaged extension with
 isolated user data and home/state, and removes standalone Node from the child's
 PATH. It requires the extension-host assertions to finish, not merely an exit
-code of zero. Successful runs clean up; failed runs print the retained log path.
+code of zero. Successful runs clean up; failures retain the test directory and
+print the last 200 lines of each captured stdout/stderr, smoke-test failure report,
+and VS Code log in grouped sections of the public Actions output. Only these
+diagnostic logs are printed, not the isolated profile's settings, state, or tokens.
 The test does not change your installed extensions or normal editor settings.
 
 To avoid the download or test an ARM64/current editor, append:

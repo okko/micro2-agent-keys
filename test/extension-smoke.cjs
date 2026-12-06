@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vscode = require('vscode');
 
-exports.run = async () => {
+async function run() {
   assert.equal(typeof globalThis.WebSocket, 'function', 'InputKit requires the host WebSocket implementation');
   const extension = vscode.extensions.getExtension('okko.agent-keys');
   assert.ok(extension, 'AgentKeys must be discovered by the real extension host');
@@ -33,5 +33,22 @@ exports.run = async () => {
     fs.writeFileSync(process.env.AGENTKEYS_SMOKE_RESULT, JSON.stringify({
       extension: extension.id, version: extension.packageJSON.version, platform: process.platform,
     }));
+  }
+}
+
+exports.run = async () => {
+  try {
+    await run();
+  } catch (error) {
+    const diagnostic = error instanceof Error ? error.stack ?? error.message : String(error);
+    console.error('AgentKeys extension-host smoke test failed:', diagnostic);
+    if (process.env.AGENTKEYS_SMOKE_RESULT) {
+      try {
+        fs.writeFileSync(`${process.env.AGENTKEYS_SMOKE_RESULT}.failure.log`, diagnostic);
+      } catch (writeError) {
+        console.error('Could not write smoke-test failure report:', writeError);
+      }
+    }
+    throw error;
   }
 };

@@ -38,6 +38,8 @@ foreach ($name in @('PATH', 'HOME', 'USERPROFILE', 'ELECTRON_RUN_AS_NODE', 'VSCO
     $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 $passed = $false
+$stdoutPath = Join-Path $work 'vscode-stdout.log'
+$stderrPath = Join-Path $work 'vscode-stderr.log'
 try {
     $homePath = Join-Path $work 'home'
     New-Item -ItemType Directory -Path $homePath | Out-Null
@@ -52,9 +54,10 @@ try {
         "--extensionTestsPath=`"$smokePath`"",
         "--user-data-dir=`"$(Join-Path $work 'user-data')`"",
         "--extensions-dir=`"$(Join-Path $work 'extensions')`"",
-        '--skip-welcome', '--skip-release-notes', '--disable-updates', '--disable-workspace-trust'
+        '--skip-welcome', '--skip-release-notes', '--disable-updates', '--disable-workspace-trust', '--verbose'
     )
-    $process = Start-Process -FilePath $CodeExecutable -ArgumentList $arguments -PassThru
+    $process = Start-Process -FilePath $CodeExecutable -ArgumentList $arguments -PassThru `
+        -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
     if (-not $process.WaitForExit(180000)) {
         Stop-Process -Id $process.Id -Force
         throw 'VSIX smoke test timed out after 3 minutes'
@@ -73,5 +76,29 @@ try {
         Remove-Item -LiteralPath $work -Recurse -Force
     } else {
         Write-Host "Smoke-test files and VS Code logs retained at $work"
+        try {
+            $logFiles = @($stdoutPath, $stderrPath, (Join-Path $work 'smoke-passed.json.failure.log'))
+            $editorLogs = Join-Path $work 'user-data/logs'
+            if (Test-Path -LiteralPath $editorLogs) {
+                $logFiles += @(Get-ChildItem -LiteralPath $editorLogs -Recurse -File -Filter '*.log' |
+                    Sort-Object FullName | Select-Object -ExpandProperty FullName)
+            }
+            foreach ($file in $logFiles) {
+                if (Test-Path -LiteralPath $file) {
+                    Write-Host "::group::Smoke diagnostic: $($file.Substring($work.Length + 1)) (last 200 lines)"
+                    try {
+                        # Prefix untrusted log lines so they cannot act as GitHub workflow commands.
+                        Get-Content -LiteralPath $file -Encoding UTF8 -Tail 200 |
+                            ForEach-Object { Write-Host "  $_" }
+                    } catch {
+                        Write-Warning "Cannot read smoke diagnostic ${file}: $_"
+                    } finally {
+                        Write-Host '::endgroup::'
+                    }
+                }
+            }
+        } catch {
+            Write-Warning "Cannot collect smoke-test diagnostics: $_"
+        }
     }
 }
