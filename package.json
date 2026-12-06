@@ -2,7 +2,7 @@
   "name": "agent-keys",
   "displayName": "Agent Keys for Work Louder keyboards",
   "publisher": "okko",
-  "version": "4.4.0",
+  "version": "5.0.0",
   "license": "MIT",
   "icon": "media/agentkeys.png",
   "description": "Show local agent session status on Work Louder keyboards and open conversations with configured keys.",
