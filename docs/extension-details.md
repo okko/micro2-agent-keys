@@ -22,7 +22,7 @@ required.
 ## Quick start
 
 1. **[Install the VS Code extension](https://marketplace.visualstudio.com/items?itemName=okko.agent-keys&ssr=false).** Use the Marketplace link or search for **"okko.agent-keys"** in VS Code's Extensions view.
-2. **Configure the number of keys.** Agent Keys defaults to **6**. To use 1-20 keys, run **>Agent Keys: Configure Keys** from VS Code's Command Palette (shift+command+P).
+2. **Configure the number of keys.** Agent Keys defaults to **6**. To use 1-20 keys, run **>Agent Keys: Configure Keys** from VS Code's Command Palette (Cmd+Shift+P on macOS; Ctrl+Shift+P on Windows).
 3. **Configure the keys in Input**
     1. Open Input's **Keymap** section.
     2. Select **+ New Smart Action**, choose the **API** tab, and set Identifier to `vscode00`.
@@ -45,10 +45,10 @@ required.
 
 ### Install and configure
 
-Requires desktop VS Code **1.147 or newer**, Work Louder **Input v1.2.0 or newer**, and a supported keyboard. The current AHP integration is intended for macOS desktop; browser VS Code and remote-only agent hosts are not supported.
+Requires desktop VS Code **1.147 or newer**, Work Louder **Input v1.2.0 or newer**, and a supported keyboard. The local AHP integration targets macOS and native Windows desktop; browser VS Code and remote-only agent hosts are not supported. See the [Windows setup and verification guide](https://github.com/okko/micro2-agent-keys/blob/main/docs/windows.md) for prerequisites and acceptance checks.
 
 1. Install [the Agent Keys for Work Louder keyboards Extension](https://marketplace.visualstudio.com/items?itemName=okko.agent-keys&ssr=false) from the Marketplace.
-2. Keep the default **6** agent keys, or run **>Agent Keys: Configure Keys** from VS Code's Command Palette (shift+command+P) to choose 1-20.
+2. Keep the default **6** agent keys, or run **>Agent Keys: Configure Keys** from VS Code's Command Palette (Cmd+Shift+P on macOS; Ctrl+Shift+P on Windows) to choose 1-20.
 
 #### Map API Smart Actions in Input
 
@@ -88,7 +88,7 @@ The sidebar shows Input connectivity, available AHP sessions, and each configure
 key's state and project. Hover a key for its full project path, session identity,
 last update, and error details. Click a bound key to open its conversation.
 
-Access the Commands in VS Code's Command Palette (shift+command+P).
+Access the Commands in VS Code's Command Palette (Cmd+Shift+P on macOS; Ctrl+Shift+P on Windows).
 
 | Command | Purpose |
 | --- | --- |
@@ -126,7 +126,7 @@ ensures one owner; a hung owner is reported rather than bypassed by a second wri
 Input itself uses port **19147**.
 
 The key count, binding checkpoints, and private coordination token live in
-`~/.local/state/eu.okko.agentkeys/`. They are machine-local and shared across
+`~/.local/state/eu.okko.agentkeys/` (`%USERPROFILE%\.local\state\eu.okko.agentkeys` on Windows). They are machine-local and shared across
 windows and profiles, not Settings Sync data. Input credentials use the owning
 window's SecretStorage; a different profile may require its own approval.
 
@@ -166,8 +166,9 @@ and in the terminal. This probably only makes sense if you run Claude Code in th
 2. Merge the displayed `hooks` entries into `~/.claude/settings.json` (all local
    projects) or a project's `.claude/settings.local.json` (that project only).
    Append to existing event arrays; do not overwrite other settings or hooks.
-3. Ensure Node.js 22 or newer is available as `node` on Claude's PATH, restart
-   Claude Code.
+3. Ensure Node.js 22 or newer is available as `node` on Claude's PATH, then restart
+   Claude Code. On native Windows, use a current Claude Code version supporting
+   the hook `shell` field; the generated commands explicitly use PowerShell.
 
 To disable tracking, remove the added hook entries.
 
@@ -175,7 +176,8 @@ To disable tracking, remove the added hook entries.
 
 The helper and settings snippet are generated in `~/.local/state/eu.okko.agentkeys/`.
 Only the elected Agent Keys owner runs the dedicated authenticated loopback receiver.
-Its random port and token are stored in a mode-0600 descriptor, separate from the
+Its random port and token are stored in a private descriptor (mode 0600 on macOS;
+inherited user-profile ACLs on Windows), separate from the
 private coordination IPC. The helper reads the descriptor on every invocation, so
 owner changes and **Restart Connection** do not require editing Claude settings.
 

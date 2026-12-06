@@ -115,8 +115,12 @@ export class AgentKeysRuntime implements RuntimeService {
       const receiver = new ClaudeHooksReceiver(
         this.options.directory, (event) => integration.applyClaudeHook(event), this.log,
       );
-      await receiver.start(this.options.claudeHookScript);
-      this.claudeHooks = receiver;
+      try {
+        await receiver.start(this.options.claudeHookScript);
+        this.claudeHooks = receiver;
+      } catch (error) {
+        this.log('Optional Claude hooks unavailable:', errorMessage(error), 'No action is needed unless you use Claude Code tracking. Input and AHP remain enabled. If you use Claude Code tracking, run Restart Connection to retry.');
+      }
     }
     this.beginConnect();
   }

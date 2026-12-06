@@ -89,7 +89,9 @@ test('coordination rejects unauthenticated clients and does not expose a public 
   const f = fixture(t);
   const owner = f.create();
   await waitFor(() => f.states[0]?.role === 'owner');
-  assert.equal(fs.statSync(path.join(f.directory, 'coordinator-token')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(path.join(f.directory, 'coordinator-token')).mode & 0o777, 0o600);
+  }
   assert.equal((await fetch(`http://127.0.0.1:${owner.port}/state`)).status, 404);
   const client = new WebSocket(`ws://127.0.0.1:${owner.port}/eu.okko.agentkeys/v1`);
   const error = await new Promise((resolve) => client.once('error', resolve));

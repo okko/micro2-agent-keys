@@ -7,22 +7,13 @@ import { secretCredentials } from './input-credentials.js';
 import { StatusView } from './status-view.js';
 import { LAYER_KEY_COUNT } from './layer.js';
 import { slotIdentifier } from './lighting.js';
+import { agentHostRegistryPath, sameProjectPath } from './paths.js';
 
 let coordinator: Coordinator | undefined;
 
 function registryPath(context: vscode.ExtensionContext): string {
   const configured = vscode.workspace.getConfiguration('eu.okko.agentkeys').get<string>('agentHostRegistry');
-  if (configured) {
-    if (!path.isAbsolute(configured)) throw new Error('AgentKeys: Agent Host Registry must be an absolute path');
-    return configured;
-  }
-  // globalStorageUri also respects --user-data-dir and VS Code profiles.
-  let directory = context.globalStorageUri.fsPath;
-  while (path.dirname(directory) !== directory) {
-    if (path.basename(directory) === 'User') return path.join(path.dirname(directory), 'agent-host', 'local-endpoint');
-    directory = path.dirname(directory);
-  }
-  throw new Error('Cannot locate VS Code user data; configure AgentKeys: Agent Host Registry in Settings');
+  return agentHostRegistryPath(context.globalStorageUri.fsPath, configured);
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -45,7 +36,7 @@ export function activate(context: vscode.ExtensionContext): void {
     log,
     openClaudeSession: async (cwd, sessionId) => {
       const matches = vscode.workspace.workspaceFolders?.some(({ uri }) =>
-        uri.scheme === 'file' && path.resolve(uri.fsPath) === path.resolve(cwd));
+        uri.scheme === 'file' && sameProjectPath(uri.fsPath, cwd));
       if (!matches) return false;
       const claude = vscode.extensions.getExtension('anthropic.claude-code');
       if (!claude) throw new Error('Install or enable Claude Code in the project window to open its session tab');

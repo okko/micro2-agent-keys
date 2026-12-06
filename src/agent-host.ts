@@ -133,8 +133,8 @@ export function readLocalAgentHostEndpoints(registryPath: string): LocalAgentHos
   return [...endpoints.values()].sort((left, right) => left.key.localeCompare(right.key));
 }
 
-// The browser transport cannot open VS Code's authenticated Unix sockets.
-class UnixSocketTransport implements AhpTransport {
+// Node IPC supports Unix sockets and Windows named pipes; browser WebSocket does not.
+class IpcSocketTransport implements AhpTransport {
   private readonly frames: TransportFrame[] = [];
   private waiter: ((frame: TransportFrame | null) => void) | null = null;
   private closed = false;
@@ -300,7 +300,7 @@ class EndpointConnection {
       { handshakeTimeout: this.requestTimeoutMs }
     );
     this.socket = socket;
-    const transport = new UnixSocketTransport(socket);
+    const transport = new IpcSocketTransport(socket);
     socket.on('error', (error) => this.report('transport', error));
     const client = new AhpClient(transport, { requestTimeoutMs: this.requestTimeoutMs });
     this.client = client;

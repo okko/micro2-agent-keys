@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { ClaudeHooksReceiver, parseClaudeHook } from '../dist/claude-hooks.js';
@@ -101,7 +102,7 @@ test('Claude failed and ended bindings remain openable across restart until reus
   await restored.open(0);
   await restored.open(0);
   assert.equal(opened.length, 4);
-  assert.ok(opened.every((url) => new URL(url).pathname === directory));
+  assert.ok(opened.every((url) => fileURLToPath(`file://${new URL(url).pathname}`) === directory));
   await restored.applyClaudeHook(hook('UserPromptSubmit', directory, { session_id: 'replacement' }));
   assert.equal(restored.slots[0].sessionId, 'claude:replacement');
   await restored.applyClaudeHook(hook('SessionEnd', directory));
@@ -133,7 +134,7 @@ test('Claude tab navigation receives the exact session and only acknowledges suc
   assert.equal(opened.length, 2);
   assert.equal(opened[0][0], directory);
   assert.equal(opened[0][1], ID);
-  assert.equal(new URL(opened[0][2]).pathname, directory);
+  assert.equal(fileURLToPath(`file://${new URL(opened[0][2]).pathname}`), directory);
 });
 
 test('reset suppresses ongoing hooks and restart does not invent a live Claude snapshot', async (t) => {
@@ -200,7 +201,7 @@ test('receiver authenticates, validates, redacts helper payloads and cleans up f
   t.after(() => receiver.stop());
   const endpointPath = path.join(directory, 'claude-hooks-endpoint.json');
   const endpoint = JSON.parse(fs.readFileSync(endpointPath));
-  assert.equal(fs.statSync(endpointPath).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(endpointPath).mode & 0o777, 0o600);
   const url = `http://127.0.0.1:${endpoint.port}/event`;
   assert.equal((await fetch(url, { method: 'POST', body: '{}' })).status, 403);
   const headers = { authorization: `Bearer ${endpoint.token}` };
@@ -228,4 +229,51 @@ test('receiver authenticates, validates, redacts helper payloads and cleans up f
   assert.notEqual(next.token, endpoint.token);
   assert.equal((await runHelper(directory, hook('Stop', directory))).code, 0);
   await receiver.stop();
+});
+
+test('receiver closes its listener when setup and descriptor cleanup both fail', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentkeys-setup-failure-'));
+  const directory = path.join(root, 'not-a-directory');
+  const logs = [];
+  fs.writeFileSync(directory, 'occupied');
+  const receiver = new ClaudeHooksReceiver(directory, async () => {}, (message) => logs.push(message));
+  t.after(async () => { await receiver.stop(); fs.rmSync(root, { recursive: true, force: true }); });
+  const starting = receiver.start(path.resolve('scripts/claude-hook.cjs'));
+  const listener = receiver.server;
+  await assert.rejects(starting, /EEXIST|ENOTDIR/);
+  assert.equal(listener.listening, false);
+  fs.rmSync(directory);
+  await receiver.start(path.resolve('scripts/claude-hook.cjs'));
+  assert.equal((await runHelper(directory, hook('UserPromptSubmit', directory))).code, 0);
+});
+
+test('generated hook command runs in its declared shell with special characters in the helper path', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentkeys-shell-'));
+  const directory = path.join(root, "space & % $ ` ' \u00e9");
+  const events = [];
+  const receiver = new ClaudeHooksReceiver(directory, async (event) => { events.push(event); }, () => {});
+  t.after(async () => { await receiver.stop(); fs.rmSync(root, { recursive: true, force: true }); });
+  await receiver.start(path.resolve('scripts/claude-hook.cjs'));
+  const settings = JSON.parse(fs.readFileSync(path.join(directory, 'claude-hooks-settings.json')));
+  const generated = settings.hooks.UserPromptSubmit[0].hooks[0];
+  const run = () => new Promise((resolve, reject) => {
+    const windows = generated.shell === 'powershell';
+    const child = spawn(windows ? 'powershell.exe' : '/bin/sh',
+      windows ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', generated.command] : ['-c', generated.command],
+      { windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+    child.stdin.end(JSON.stringify(hook('UserPromptSubmit', directory)));
+  });
+  assert.deepEqual(await run(), { code: 0, stdout: '', stderr: '' });
+  assert.equal(events[0].cwd, directory);
+  await receiver.stop();
+  const failed = await run();
+  assert.equal(failed.code, 1);
+  assert.equal(failed.stdout, '');
+  assert.match(failed.stderr, /Agent Keys:/);
 });

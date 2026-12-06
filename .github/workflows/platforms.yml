@@ -1,0 +1,52 @@
+name: Platform compatibility
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: pnpm test
+      - if: runner.os == 'macOS'
+        run: |
+          mkdir -p artifacts
+          pnpm run package --out artifacts/agent-keys.vsix
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-built-windows-test-kit
+          path: |
+            artifacts/agent-keys.vsix
+            scripts/windows-smoke.ps1
+            test/extension-smoke.cjs
+            docs/windows.md
+          if-no-files-found: error
+
+  windows-vsix:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-built-windows-test-kit
+      - name: Test macOS-built VSIX without Node on PATH
+        shell: powershell
+        run: ./scripts/windows-smoke.ps1 -Vsix ./artifacts/agent-keys.vsix
